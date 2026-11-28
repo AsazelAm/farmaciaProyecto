@@ -42,8 +42,8 @@ router.post('/AddBaja', (0, roles_1.requireRoles)('Admin', 'EncargadoInventario'
     (0, express_validator_1.body)('fechaDeteccion').optional({ nullable: true }).isISO8601().withMessage('fechaDeteccion no válida.'),
     (0, express_validator_1.body)('motivoDetalle').optional({ nullable: true }).isString().isLength({ max: 2000 }),
 ], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.AddBajaC);
-router.patch('/AprobarBaja/:idBaja', (0, roles_1.requireRoles)('Admin', 'EncargadoInventario'), [idParam('idBaja'), (0, express_validator_1.body)('idUsuarioAutoriza').isInt({ min: 1 }).withMessage('idUsuarioAutoriza es obligatorio.').toInt()], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.AprobarBajaC);
-router.patch('/EjecutarBaja/:idBaja', (0, roles_1.requireRoles)('Admin', 'EncargadoInventario'), [idParam('idBaja'), (0, express_validator_1.body)('idUsuarioAutoriza').isInt({ min: 1 }).withMessage('idUsuarioAutoriza es obligatorio.').toInt()], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.EjecutarBajaC);
+router.patch('/AprobarBaja/:idBaja', (0, roles_1.requireRoles)('Admin', 'EncargadoInventario'), [idParam('idBaja')], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.AprobarBajaC);
+router.patch('/EjecutarBaja/:idBaja', (0, roles_1.requireRoles)('Admin', 'EncargadoInventario'), [idParam('idBaja')], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.EjecutarBajaC);
 router.patch('/AnularBaja/:idBaja', (0, roles_1.requireRoles)('Admin', 'EncargadoInventario'), [idParam('idBaja'), (0, express_validator_1.body)('motivo').optional().isString().isLength({ max: 500 })], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.AnularBajaC);
 router.patch('/AjustarPerdida/:idBaja', (0, roles_1.requireRoles)('Admin'), [idParam('idBaja')], validation_1.handleInputErrors, BajaLoteVencidoControllers_1.BajaLoteVencidoControllers.AjustarPerdidaC);
 exports.default = router;

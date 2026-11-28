@@ -43,7 +43,7 @@ declare const DataUser: {
         message?: undefined;
     }>;
     CreateUsuarioM(Usuario: CreateAdmins): Promise<number>;
-    UpdateRutaimg(ruta: string, idUsuario: number | string): Promise<string>;
+    UpdateRutaimg(ruta: string, idUsuario: number | string): Promise<any>;
     DeleteUserId(id: any): Promise<string>;
     SetConfirmed(email: string, confirmed: number): Promise<boolean>;
     UpodateUserbyId(data: UpdateAdmins): Promise<string>;

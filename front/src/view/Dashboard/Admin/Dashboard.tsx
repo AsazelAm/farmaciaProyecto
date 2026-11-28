@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import Loading from "../../../Helpers/Loading";
+import PanelAlertasVencimiento from "../../../Components/Alertas/PanelAlertasVencimiento";
 import { GetDashboardApi } from "../../../Api/DashboardApi";
 import type {
   DashboardType,
@@ -646,6 +647,11 @@ export default function Dashboard() {
         <KpiMini accentColor="#DC2626" icon={<AlertTriangle className="w-4 h-4" />} label="Stock Bajo" valor={formatEntero(r.stockBajo)} />
         <KpiMini accentColor="#D97706" icon={<CalendarDays className="w-4 h-4" />} label="Por Vencer" valor={formatEntero(r.lotesPorVencer)} />
         <KpiMini accentColor="#DC2626" icon={<XCircle className="w-4 h-4" />} label="Vencidos" valor={formatEntero(r.lotesVencidos)} />
+      </div>
+
+      {/* ── ALERTAS DE VENCIMIENTO (servicio centralizado) ─────────────────── */}
+      <div className="mb-8">
+        <PanelAlertasVencimiento />
       </div>
 
       {/* ── GRÁFICOS: VENTAS ──────────────────────────────────────────────── */}

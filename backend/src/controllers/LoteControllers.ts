@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import DataLote from '../Models/LoteModels';
+import type { NivelAlertaVencimiento } from '../Services/VencimientoService';
 
 export class LoteControllers {
 
@@ -11,6 +12,7 @@ export class LoteControllers {
                 idProducto: req.query.idProducto ? Number(req.query.idProducto) : undefined,
                 idProveedor: req.query.idProveedor ? Number(req.query.idProveedor) : undefined,
                 soloProximosVencer: req.query.soloProximosVencer === 'true',
+                nivelAlerta: req.query.nivelAlerta as NivelAlertaVencimiento | undefined,
                 busqueda: req.query.busqueda as string | undefined,
                 pagina: req.query.pagina ? Number(req.query.pagina) : 1,
                 porPagina: req.query.porPagina ? Number(req.query.porPagina) : 10,

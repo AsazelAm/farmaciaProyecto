@@ -142,7 +142,8 @@ class ProductoControllers {
             // ── Subir imagen si se envió ───────────────────────────────────────
             if (imgFile) {
                 const rutaImg = await (0, SaveImg_1.uploadImageGlobal)(imgFile, String(idProducto), fecha, 'Producto');
-                await ProductoModels_1.default.UpdateImgProductoM(rutaImg, idProducto);
+                const rutaAnterior = await ProductoModels_1.default.UpdateImgProductoM(rutaImg, idProducto);
+                await (0, SaveImg_1.deletePreviousImage)(rutaAnterior, rutaImg);
             }
             res.status(200).json({
                 message: 'Producto registrado exitosamente',
@@ -207,7 +208,8 @@ class ProductoControllers {
             // ── Actualizar imagen si se envió una nueva ────────────────────────
             if (imgFile) {
                 const rutaImg = await (0, SaveImg_1.uploadImageGlobal)(imgFile, idProducto, fecha, 'Producto');
-                await ProductoModels_1.default.UpdateImgProductoM(rutaImg, idProducto);
+                const rutaAnterior = await ProductoModels_1.default.UpdateImgProductoM(rutaImg, idProducto);
+                await (0, SaveImg_1.deletePreviousImage)(rutaAnterior, rutaImg);
             }
             res.status(200).json('Producto Actualizado Exitosamente');
         }

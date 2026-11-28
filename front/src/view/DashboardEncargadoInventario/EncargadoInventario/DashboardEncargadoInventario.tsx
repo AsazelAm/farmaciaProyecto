@@ -1,11 +1,5 @@
-import { PureComponent } from 'react'
+import DashboardAlertasVencimiento from "../../../Components/Alertas/DashboardAlertasVencimiento";
 
-export default class DashboardEncargadoInventario extends PureComponent {
-  render() {
-    return (
-      <div>
-        holasInventario
-      </div>
-    )
-  }
+export default function DashboardEncargadoInventario() {
+  return <DashboardAlertasVencimiento rol="encargado de inventario" />;
 }

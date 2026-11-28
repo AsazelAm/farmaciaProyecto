@@ -10,6 +10,7 @@ import AsideE from "./layouts/AsideE";
 
 //admin
 import Dashboard from "./view/Dashboard/Admin/Dashboard"
+import AlertasVencimiento from "./view/Dashboard/Admin/AlertasVencimiento"
 
 import User from "./view/Dashboard/Admin/User/User"
 import TipoUs from "./view/Dashboard/Admin/User/TipoUs";
@@ -28,6 +29,7 @@ import Lote from "./view/Dashboard/Admin/CompraLote/Lote";
 
 import Venta from "./view/Dashboard/Admin/Venta/Venta";
 import NewVenta from "./view/Dashboard/Admin/Venta/NewVenta";
+import Descuentos from "./view/Dashboard/Admin/Descuento/Descuentos";
 
 import Devolucion from "./view/Dashboard/Admin/Devolucion/Devolucion";
 import BajasLotesVencidos from "./view/Dashboard/Admin/Bajas/BajasLotesVencidos";
@@ -65,6 +67,7 @@ export default function Router() {
             </Route>
             <Route element={<Aside/>}>
               <Route path="/Dashboard"  element={<Dashboard/>} index/>
+              <Route path="/Dashboard/AlertasVencimiento"  element={<AlertasVencimiento/>}/>
               <Route path="/Dashboard/Usuarios"  element={<User/>}/>
               <Route path="/Dashboard/TipoUs" element={<TipoUs/>}/>
               <Route path="/Dashboard/Productos" element={<Productos/>}/>
@@ -78,6 +81,7 @@ export default function Router() {
               <Route path="/Dashboard/Lote" element={<Lote/>}/>
               <Route path="/Dashboard/Venta" element={<Venta/>}/>
               <Route path="/Dashboard/NewVenta" element={<NewVenta/>}/>
+              <Route path="/Dashboard/Descuentos" element={<Descuentos/>}/>
               <Route path="/Dashboard/Devoluciones" element={<Devolucion/>}/>
               <Route path="/Dashboard/BajasLotesVencidos" element={<BajasLotesVencidos/>}/>
               <Route path="/Dashboard/Reportes" element={<Reportes/>}/>
@@ -96,6 +100,7 @@ export default function Router() {
             {/* VENDEDOR FARMACEUTICO */}
               <Route path="/DashboardVendedorFarmaceutico" element={<AsideF />}>
                 <Route index element={<DashboardVendedorFarmaceutico />} />
+                <Route path="AlertasVencimiento" element={<AlertasVencimiento />} />
                 <Route path="Lote" element={<Lote />} />
                 <Route path="Venta" element={<Venta />} />
                 <Route path="NewVenta" element={<NewVenta />} />
@@ -110,6 +115,7 @@ export default function Router() {
               {/* ENCARGADO INVENTARIO */}
               <Route path="/DashboardEncargadoInventario" element={<AsideE />}>
                 <Route index element={<DashboardEncargadoInventario />} />
+                <Route path="AlertasVencimiento" element={<AlertasVencimiento />} />
                 <Route path="Productos" element={<Productos/>}/>
               <Route path="Presentacion" element={<Presentacion/>}/>
               <Route path="TipoProductos" element={<TipoProductos/>}/>
@@ -120,7 +126,8 @@ export default function Router() {
               <Route path="Lote" element={<Lote/>}/>
                <Route path="Devoluciones" element={<Devolucion />} />
                <Route path="BajasLotesVencidos" element={<BajasLotesVencidos/>}/>
-               <Route path="ReportesCompras" element={<ReporteCompra/>}/>
+               <Route path="Descuentos" element={<Descuentos/>}/>
+                <Route path="ReportesCompras" element={<ReporteCompra/>}/>
               <Route path="ReportesVencimientos" element={<ReporteVencimientos/>}/>
               <Route path="ReportesInventario" element={<ReporteInventario/>}/>
               <Route path="ReportesDevolucionesProveedor" element={<ReporteDevolucionesProveedor/>}/>

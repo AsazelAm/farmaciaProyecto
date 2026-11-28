@@ -32,7 +32,8 @@ class LaboratorioControllers {
             const id_laboratorio = await LaboraModels_1.default.AddLaboraM(nombre);
             if (imgFile) {
                 const rutaImg = await (0, SaveImg_1.uploadImageGlobal)(imgFile, String(id_laboratorio), fecha, 'Laboratorio');
-                await LaboraModels_1.default.UpdateRutaimg(rutaImg, id_laboratorio);
+                const rutaAnterior = await LaboraModels_1.default.UpdateRutaimg(rutaImg, id_laboratorio);
+                await (0, SaveImg_1.deletePreviousImage)(rutaAnterior, rutaImg);
             }
             res.status(200).json({
                 message: 'Laboratorio Agregado Exitosamente',
@@ -61,7 +62,8 @@ class LaboratorioControllers {
             if (ImgFile) {
                 const rutaImg = await (0, SaveImg_1.uploadImageGlobal)(ImgFile, idLab, fecha, 'Laboratorio');
                 // 3. ¡Aquí es donde ocurría el error! Ahora recibe un 'string' garantizado
-                await LaboraModels_1.default.UpdateRutaimg(rutaImg, idLab);
+                const rutaAnterior = await LaboraModels_1.default.UpdateRutaimg(rutaImg, idLab);
+                await (0, SaveImg_1.deletePreviousImage)(rutaAnterior, rutaImg);
             }
             res.status(200).json("Laboratorio Actualizado Exitosamente");
         }

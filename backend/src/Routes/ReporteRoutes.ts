@@ -1,6 +1,9 @@
 import { Router } from 'express';
+import { query } from 'express-validator';
 import { authenticate } from '../Middleware/auth';
+import { handleInputErrors } from '../Middleware/validation';
 import { ReporteControllers } from '../controllers/ReporteControllers';
+import { NIVELES_ALERTA_VENCIMIENTO } from '../Services/VencimientoService';
 
 const router = Router();
 
@@ -66,6 +69,8 @@ router.get('/GetParametrosInventario',
 );
 
 router.get('/GetDatosInventario',
+    [query('nivelAlerta').optional().isIn(NIVELES_ALERTA_VENCIMIENTO).withMessage('Nivel de alerta no válido.')],
+    handleInputErrors,
     ReporteControllers.GetDatosInventarioC
 );
 

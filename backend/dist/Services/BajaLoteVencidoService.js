@@ -52,14 +52,21 @@ function idEntero(valor, nombre) {
         throw (0, errors_1.badRequest)(`${nombre} debe ser un entero positivo.`);
     return n;
 }
+function formatLocalDateTime(fecha) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())} ${pad(fecha.getHours())}:${pad(fecha.getMinutes())}:${pad(fecha.getSeconds())}`;
+}
 function fechaDeteccion(valor) {
-    if (!valor) {
-        return new Date().toISOString().slice(0, 19).replace('T', ' ');
+    if (valor === undefined || valor === null || String(valor).trim() === '') {
+        return null;
     }
-    const fecha = new Date(valor);
+    const raw = String(valor).trim();
+    // Acepta YYYY-MM-DD (fecha local de negocio) o datetime ISO/local.
+    const normalizado = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00` : raw;
+    const fecha = new Date(normalizado);
     if (Number.isNaN(fecha.getTime()))
         throw (0, errors_1.badRequest)('fechaDeteccion no es una fecha válida.');
-    return fecha.toISOString().slice(0, 19).replace('T', ' ');
+    return formatLocalDateTime(fecha);
 }
 async function enTransaccion(fn) {
     const conn = await db_1.default.getConnection();
@@ -175,45 +182,57 @@ const BajaLoteVencidoService = {
         if (!BajaLoteVencidoModels_1.ACCIONES_BAJA.includes(datos.accionTomada)) {
             throw (0, errors_1.badRequest)(`accionTomada debe ser uno de: ${BajaLoteVencidoModels_1.ACCIONES_BAJA.join(', ')}.`);
         }
-        const lote = await BajaLoteVencidoModels_1.default.obtenerLoteParaBaja(idLote);
-        if (!lote)
-            throw (0, errors_1.notFound)('Lote no encontrado.');
-        if (cantidad > lote.stock) {
-            throw (0, errors_1.conflict)(`La cantidad afectada (${cantidad}) supera el stock del lote (${lote.stock}).`);
-        }
-        if (['baja_merma', 'destruccion'].includes(datos.accionTomada) && !lote.estaVencido) {
-            throw (0, errors_1.conflict)('Baja por merma o destrucción solo aplica a lotes vencidos (fechaVencimiento <= CURDATE()).');
-        }
-        const bajaActiva = await BajaLoteVencidoModels_1.default.obtenerBajaActivaPorLote(idLote);
-        if (bajaActiva) {
-            throw (0, errors_1.conflict)(`El lote ya tiene la baja #${bajaActiva.idBajaVencimiento} en estado "${bajaActiva.estado}".`);
-        }
-        let devolucion;
-        if (datos.accionTomada === 'devolucion_proveedor') {
-            const idDev = idEntero(datos.idDevolucionProveedor, 'idDevolucionProveedor');
-            devolucion = await validarDevolucionVinculada(idDev, idLote, cantidad);
-        }
-        else if (datos.idDevolucionProveedor) {
-            throw (0, errors_1.badRequest)('idDevolucionProveedor solo aplica cuando accionTomada = "devolucion_proveedor".');
-        }
+        let idSucursal = null;
         if (datos.idSucursal) {
-            const idSucursal = idEntero(datos.idSucursal, 'idSucursal');
+            idSucursal = idEntero(datos.idSucursal, 'idSucursal');
             const sucursal = await BajaLoteVencidoModels_1.default.obtenerSucursal(idSucursal);
             if (!sucursal)
                 throw (0, errors_1.notFound)('Sucursal no encontrada.');
             if (Number(sucursal.estado) !== 1)
                 throw (0, errors_1.conflict)('La sucursal se encuentra inactiva.');
-            datos.idSucursal = idSucursal;
         }
-        // El costo es un snapshot del precio de compra del lote: el cliente no
-        // puede fijarlo. Así la pérdida siempre es auditable contra la compra.
-        const costoUnitario = round2(lote.precioCompra);
-        if (!Number.isFinite(costoUnitario) || costoUnitario < 0) {
-            throw (0, errors_1.conflict)('El precio de compra del lote no es válido para calcular la pérdida.');
-        }
-        const montoEstimado = calcularMontoPerdida(datos.accionTomada, cantidad, costoUnitario, devolucion);
-        const fecha = fechaDeteccion(datos.fechaDeteccion);
-        const idBaja = await BajaLoteVencidoModels_1.default.insertar({ ...datos, idLote, cantidadAfectada: cantidad }, idUsuario, costoUnitario, montoEstimado, fecha);
+        const fecha = datos.fechaDeteccion ? fechaDeteccion(datos.fechaDeteccion) : null;
+        const idBaja = await enTransaccion(async (conn) => {
+            // Bloquea el lote para serializar registros concurrentes sobre el mismo lote.
+            const lote = await BajaLoteVencidoModels_1.default.obtenerLoteParaBaja(idLote, conn, true);
+            if (!lote)
+                throw (0, errors_1.notFound)('Lote no encontrado.');
+            const reservaActiva = await BajaLoteVencidoModels_1.default.obtenerReservaActivaPorLote(idLote, conn, true);
+            const stockDisponible = Math.max(lote.stock - reservaActiva, 0);
+            if (cantidad > stockDisponible) {
+                throw (0, errors_1.conflict)(`La cantidad afectada (${cantidad}) supera el stock disponible del lote (${stockDisponible}). Stock físico: ${lote.stock}, reservado por bajas activas: ${reservaActiva}.`);
+            }
+            if (datos.accionTomada === 'cuarentena') {
+                if (reservaActiva > 0) {
+                    throw (0, errors_1.conflict)('No se puede enviar a cuarentena un lote con otras bajas activas pendientes/aprobadas. Resuelva primero las bajas activas.');
+                }
+                if (cantidad !== lote.stock) {
+                    throw (0, errors_1.conflict)(`La cuarentena debe aplicarse al stock total del lote (${lote.stock}). No se admite cuarentena parcial con el modelo actual.`);
+                }
+            }
+            if (['baja_merma', 'destruccion'].includes(datos.accionTomada) && !lote.estaVencido) {
+                throw (0, errors_1.conflict)('Baja por merma o destrucción solo aplica a lotes vencidos (fechaVencimiento <= CURDATE()).');
+            }
+            let devolucion;
+            if (datos.accionTomada === 'devolucion_proveedor') {
+                const idDev = idEntero(datos.idDevolucionProveedor, 'idDevolucionProveedor');
+                devolucion = await validarDevolucionVinculada(idDev, idLote, cantidad, conn);
+            }
+            else if (datos.idDevolucionProveedor) {
+                throw (0, errors_1.badRequest)('idDevolucionProveedor solo aplica cuando accionTomada = "devolucion_proveedor".');
+            }
+            // El costo es un snapshot del precio de compra del lote: el cliente no
+            // puede fijarlo. Así la pérdida siempre es auditable contra la compra.
+            const costoUnitario = round2(lote.precioCompra);
+            if (!Number.isFinite(costoUnitario) || costoUnitario < 0) {
+                throw (0, errors_1.conflict)('El precio de compra del lote no es válido para calcular la pérdida.');
+            }
+            const montoEstimado = calcularMontoPerdida(datos.accionTomada, cantidad, costoUnitario, devolucion);
+            const nuevaIdBaja = await BajaLoteVencidoModels_1.default.insertar({ ...datos, idLote, idSucursal, cantidadAfectada: cantidad }, idUsuario, costoUnitario, montoEstimado, fecha, conn);
+            // Mantiene stockTotal coherente con la regla de vendibilidad (excluye bajas pendientes/aprobadas).
+            await (0, StockModels_1.recalcularStockTotal)(conn, lote.idProducto);
+            return nuevaIdBaja;
+        });
         return BajaLoteVencidoModels_1.default.obtenerPorId(idBaja);
     },
     // ── Aprobación: pendiente → aprobada ────────────────────────────────────
@@ -259,6 +278,16 @@ const BajaLoteVencidoService = {
             if (baja.cantidadAfectada > baja.stockLote) {
                 throw (0, errors_1.conflict)(`Stock insuficiente en el lote: disponible ${baja.stockLote}, `
                     + `solicitado ${baja.cantidadAfectada}.`);
+            }
+            if (baja.accionTomada === 'cuarentena') {
+                const reservaActiva = await BajaLoteVencidoModels_1.default.obtenerReservaActivaPorLote(baja.idLote, conn, true);
+                const reservaOtras = Math.max(reservaActiva - baja.cantidadAfectada, 0);
+                if (reservaOtras > 0) {
+                    throw (0, errors_1.conflict)('No se puede ejecutar cuarentena: existen otras bajas activas pendientes/aprobadas para este lote.');
+                }
+                if (baja.cantidadAfectada !== baja.stockLote) {
+                    throw (0, errors_1.conflict)(`La cuarentena debe ejecutarse sobre el stock total del lote (${baja.stockLote}). Esta baja afecta ${baja.cantidadAfectada}.`);
+                }
             }
             let devolucion = null;
             if (baja.accionTomada === 'devolucion_proveedor') {
@@ -307,6 +336,7 @@ const BajaLoteVencidoService = {
             const ok = await BajaLoteVencidoModels_1.default.anular(conn, idBaja, idUsuario, motivoFinal);
             if (!ok)
                 throw (0, errors_1.conflict)('La baja cambió de estado concurrentemente.');
+            await (0, StockModels_1.recalcularStockTotal)(conn, baja.idProducto);
         });
         return BajaLoteVencidoModels_1.default.obtenerPorId(idBaja);
     },

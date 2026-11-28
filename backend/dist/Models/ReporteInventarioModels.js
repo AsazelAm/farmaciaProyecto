@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.idValido = idValido;
 const db_1 = __importDefault(require("../config/db"));
 const ProductoDerivado_1 = require("./ProductoDerivado");
+const VencimientoService_1 = require("../Services/VencimientoService");
 function num(valor, porDefecto = 0) {
     const n = Number(valor);
     return Number.isFinite(n) ? n : porDefecto;
@@ -24,6 +25,8 @@ const SELECT_LOTES = `
         l.stock,
         l.precioCompra,
         DATE_FORMAT(l.fechaVencimiento, '%Y-%m-%d') AS fechaVencimiento,
+        ${(0, VencimientoService_1.sqlDiasRestantes)('l')} AS diasRestantes,
+        l.estado,
         pr.idProducto,
         pr.nombreComercial,
         ${(0, ProductoDerivado_1.sqlNombreGenerico)('pr')} AS nombreGenerico,
@@ -78,12 +81,17 @@ const DataReporteInventario = {
             where += ` AND (l.codigo LIKE ? OR l.numeroLote LIKE ? OR pr.nombreComercial LIKE ? OR ${(0, ProductoDerivado_1.sqlNombreGenerico)('pr')} LIKE ?)`;
             params.push(like, like, like, like);
         }
+        if (filtros.nivelAlerta) {
+            where += ` AND ${(0, VencimientoService_1.sqlNivelVencimiento)('l')} = ?`;
+            params.push(filtros.nivelAlerta);
+        }
         const rows = await conection.query(`${SELECT_LOTES} WHERE 1=1 ${where} ORDER BY tp.nombre ASC, lab.nombre ASC, pr.nombreComercial ASC, l.idLote ASC`, params);
         conection.release();
         const lotes = rows.map((r) => {
             const stock = num(r.stock);
             const costo = num(r.precioCompra);
             return {
+                ...(0, VencimientoService_1.conAlertaVencimiento)(r, { stock, estado: r.estado }),
                 idLote: num(r.idLote),
                 codigo: r.codigo,
                 numeroLote: r.numeroLote,

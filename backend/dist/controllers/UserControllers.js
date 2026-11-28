@@ -110,7 +110,8 @@ class UserControllers {
             });
             if (imgFile) {
                 const rutaImg = await (0, SaveImg_1.uploadImageGlobal)(imgFile, String(id_usuario), fecha, 'Usuario');
-                await UserModels_1.default.UpdateRutaimg(rutaImg, id_usuario);
+                const rutaAnterior = await UserModels_1.default.UpdateRutaimg(rutaImg, id_usuario);
+                await (0, SaveImg_1.deletePreviousImage)(rutaAnterior, rutaImg);
             }
             // La cuenta queda pendiente (confirmed = 0) hasta verificar el codigo.
             const nombreCompleto = `${nombre} ${apellido}`.trim();
@@ -163,7 +164,8 @@ class UserControllers {
             const data = await UserModels_1.default.UpodateUserbyId({ ci, nombre, apellido, telefono, email, idTipoUs, idSucursal, idUsuario });
             if (imgFile) {
                 const rutaImg = await (0, SaveImg_1.uploadImageGlobal)(imgFile, String(idUsuario), fecha, 'Usuario');
-                await UserModels_1.default.UpdateRutaimg(rutaImg, idUsuario);
+                const rutaAnterior = await UserModels_1.default.UpdateRutaimg(rutaImg, idUsuario);
+                await (0, SaveImg_1.deletePreviousImage)(rutaAnterior, rutaImg);
             }
             // Si cambio el correo, la cuenta vuelve a quedar pendiente y se
             // envia un codigo al nuevo email para confirmarlo.

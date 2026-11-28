@@ -3,7 +3,7 @@ import { randomInt } from "crypto";
 import DataUser from "../Models/UserModels";
 import DataCodigo, { CODIGO_MAX_INTENTOS } from "../Models/CodigoModels";
 import { EnviarCodigoRegistro } from "../config/mailer";
-import { uploadImageGlobal } from "../Middleware/SaveImg";
+import { deletePreviousImage, uploadImageGlobal } from "../Middleware/SaveImg";
 import { GetDateToday } from "../lib/Time";
 import { HashPassword } from "../Utils/auth";
 
@@ -75,7 +75,8 @@ export class UserControllers {
             });
             if(imgFile){
                 const rutaImg = await uploadImageGlobal(imgFile,String(id_usuario),fecha,'Usuario');
-                await DataUser.UpdateRutaimg(rutaImg,id_usuario);
+                const rutaAnterior = await DataUser.UpdateRutaimg(rutaImg,id_usuario);
+                await deletePreviousImage(rutaAnterior, rutaImg);
             }
 
             // La cuenta queda pendiente (confirmed = 0) hasta verificar el codigo.
@@ -134,7 +135,8 @@ export class UserControllers {
 
             if(imgFile){
                 const rutaImg= await uploadImageGlobal(imgFile,String(idUsuario),fecha,'Usuario');
-                await DataUser.UpdateRutaimg(rutaImg,idUsuario)
+                const rutaAnterior = await DataUser.UpdateRutaimg(rutaImg,idUsuario);
+                await deletePreviousImage(rutaAnterior, rutaImg);
             }
 
             // Si cambio el correo, la cuenta vuelve a quedar pendiente y se

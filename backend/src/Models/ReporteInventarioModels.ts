@@ -1,11 +1,18 @@
 import conectar from '../config/db';
 import { sqlNombreGenerico, sqlConcentracion } from './ProductoDerivado';
+import {
+    conAlertaVencimiento,
+    sqlDiasRestantes,
+    sqlNivelVencimiento,
+    type NivelAlertaVencimiento,
+} from '../Services/VencimientoService';
 
 export interface IFiltrosInventario {
     idLaboratorio?: number | null;
     idTipoProducto?: number | null;
     busqueda?: string | null;
     soloConStock?: boolean;
+    nivelAlerta?: NivelAlertaVencimiento;
 }
 
 function num(valor: any, porDefecto = 0): number {
@@ -27,6 +34,8 @@ const SELECT_LOTES = `
         l.stock,
         l.precioCompra,
         DATE_FORMAT(l.fechaVencimiento, '%Y-%m-%d') AS fechaVencimiento,
+        ${sqlDiasRestantes('l')} AS diasRestantes,
+        l.estado,
         pr.idProducto,
         pr.nombreComercial,
         ${sqlNombreGenerico('pr')} AS nombreGenerico,
@@ -82,6 +91,10 @@ const DataReporteInventario = {
             where += ` AND (l.codigo LIKE ? OR l.numeroLote LIKE ? OR pr.nombreComercial LIKE ? OR ${sqlNombreGenerico('pr')} LIKE ?)`;
             params.push(like, like, like, like);
         }
+        if (filtros.nivelAlerta) {
+            where += ` AND ${sqlNivelVencimiento('l')} = ?`;
+            params.push(filtros.nivelAlerta);
+        }
         const rows = await conection.query(`${SELECT_LOTES} WHERE 1=1 ${where} ORDER BY tp.nombre ASC, lab.nombre ASC, pr.nombreComercial ASC, l.idLote ASC`, params);
         conection.release();
 
@@ -89,6 +102,7 @@ const DataReporteInventario = {
             const stock = num(r.stock);
             const costo = num(r.precioCompra);
             return {
+                ...conAlertaVencimiento(r, { stock, estado: r.estado }),
                 idLote: num(r.idLote),
                 codigo: r.codigo,
                 numeroLote: r.numeroLote,

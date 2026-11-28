@@ -1,7 +1,12 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GetLoteApi } from "../../../../Api/LoteApi";
-import type { LoteListItemType } from "../../../../types";
+import BadgeVencimiento from "../../../../Components/Alertas/BadgeVencimiento";
+import {
+  COLOR_ALERTA_VENCIMIENTO,
+  type LoteListItemType,
+  type NivelAlertaVencimiento,
+} from "../../../../types";
 
 // ─── Paleta (la misma del resto del proyecto) ────────────────────────────────
 const C = {
@@ -39,15 +44,18 @@ const TONOS = {
 
 type EstadoFiltro = "todos" | "pendiente" | "activo" | "vencido" | "cancelado" | "cuarentena" | "devuelto";
 
-// ── Helpers (misma lógica; solo cambian los colores) ──────────────────────────
-const getAlertaVencimiento = (diasParaVencer: number, estado: string) => {
-  if (estado === "cancelado") return { label: "Cancelado", ...TONOS.neutro };
-  if (estado === "devuelto") return { label: "Devuelto", ...TONOS.devuelto };
-  if (estado === "cuarentena") return { label: "Cuarentena", ...TONOS.cuarentena };
-  if (estado === "vencido" || diasParaVencer < 0) return { label: "Vencido", ...TONOS.vencido };
-  if (diasParaVencer <= 30) return { label: `Vence en ${diasParaVencer}d`, ...TONOS.porVencer };
-  if (estado === "pendiente") return { label: "Pendiente", ...TONOS.pendiente };
-  return { label: "Vigente", ...TONOS.vigente };
+// ── Helpers ───────────────────────────────────────────────────────────────────
+// El semáforo de vencimiento ya NO se calcula aquí: viene del backend en
+// `alertaVencimiento`. Este helper solo pinta el estado administrativo del lote.
+const estadoVisual = (estado: LoteListItemType["estado"]) => {
+  switch (estado) {
+    case "cancelado": return { label: "Cancelado", ...TONOS.neutro };
+    case "devuelto": return { label: "Devuelto", ...TONOS.devuelto };
+    case "cuarentena": return { label: "Cuarentena", ...TONOS.cuarentena };
+    case "vencido": return { label: "Vencido", ...TONOS.vencido };
+    case "pendiente": return { label: "Pendiente", ...TONOS.pendiente };
+    default: return { label: "Activo", ...TONOS.vigente };
+  }
 };
 
 const formatFecha = (fecha: string) =>
@@ -89,16 +97,18 @@ const inputBase =
 export default function Lote() {
   const [busqueda, setBusqueda] = useState("");
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>("todos");
+  const [nivelAlerta, setNivelAlerta] = useState<NivelAlertaVencimiento | "todos">("todos");
   const [soloProximosVencer, setSoloProximosVencer] = useState(false);
   const [pagina, setPagina] = useState(1);
   const porPagina = 10;
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["lotes", busqueda, estadoFiltro, soloProximosVencer, pagina],
+    queryKey: ["lotes", busqueda, estadoFiltro, nivelAlerta, soloProximosVencer, pagina],
     queryFn: () =>
       GetLoteApi({
         busqueda: busqueda || undefined,
         estado: estadoFiltro === "todos" ? undefined : estadoFiltro,
+        nivelAlerta: nivelAlerta === "todos" ? undefined : nivelAlerta,
         soloProximosVencer: soloProximosVencer || undefined,
         pagina,
         porPagina,
@@ -106,7 +116,8 @@ export default function Lote() {
     placeholderData: (prev) => prev,
   });
 
-  const lotes = data?.data ?? [];
+  // GetLoteApi no valida con Zod: tipamos explícitamente para no propagar `any`.
+  const lotes: LoteListItemType[] = data?.data ?? [];
   const total = data?.total ?? 0;
   const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
 
@@ -114,8 +125,9 @@ export default function Lote() {
   const { alertasCount, vencidosCount } = useMemo(() => {
     return lotes.reduce(
       (acc, l) => {
-        if (l.estado === "vencido" || l.diasParaVencer < 0) acc.vencidosCount++;
-        else if (l.estado === "activo" && l.diasParaVencer <= 30 && l.diasParaVencer >= 0) acc.alertasCount++;
+        const nivel = l.alertaVencimiento?.nivel;
+        if (nivel === "vencido" || l.estado === "vencido") acc.vencidosCount++;
+        else if (nivel === "critico" || nivel === "alerta_descuento") acc.alertasCount++;
         return acc;
       },
       { alertasCount: 0, vencidosCount: 0 }
@@ -130,6 +142,11 @@ export default function Lote() {
 
   const handleEstado = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     setEstadoFiltro(e.target.value as EstadoFiltro);
+    setPagina(1);
+  }, []);
+
+  const handleNivelAlerta = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    setNivelAlerta(e.target.value as NivelAlertaVencimiento | "todos");
     setPagina(1);
   }, []);
 
@@ -166,7 +183,7 @@ export default function Lote() {
         {/* ── Tarjetas resumen ────────────────────────────────────────── */}
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <ResumenCard label="Total de lotes" value={total} tone="default" />
-          <ResumenCard label="Próximos a vencer (30 días)" value={alertasCount} tone="warning" />
+          <ResumenCard label="Con alerta (≤ 90 días)" value={alertasCount} tone="warning" />
           <ResumenCard label="Vencidos" value={vencidosCount} tone="danger" />
         </div>
 
@@ -213,6 +230,26 @@ export default function Lote() {
               <div
                 className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400"
               >
+                <Icon d={ICONS.down} className="h-4 w-4" />
+              </div>
+            </div>
+
+            <div className="relative">
+              <select
+                value={nivelAlerta}
+                onChange={handleNivelAlerta}
+                aria-label="Filtrar por alerta de vencimiento"
+                className={`${inputBase} cursor-pointer appearance-none py-2.5 pl-4 pr-10`}
+                style={{ borderColor: C.border, color: C.text }}
+              >
+                <option value="todos">Todas las alertas</option>
+                <option value="vencido">Vencido</option>
+                <option value="critico">Crítico (0–30d)</option>
+                <option value="alerta_descuento">Alerta de descuento (31–90d)</option>
+                <option value="preventivo">Preventivo (91–120d)</option>
+                <option value="normal">Normal (&gt; 120d)</option>
+              </select>
+              <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400">
                 <Icon d={ICONS.down} className="h-4 w-4" />
               </div>
             </div>
@@ -417,7 +454,6 @@ function EstadoBadge({ label, bg, text, dot }: { label: string; bg: string; text
 }
 
 function FilaLote({ lote, isLast }: { lote: LoteListItemType; isLast: boolean }) {
-  const alerta = getAlertaVencimiento(lote.diasParaVencer, lote.estado);
   return (
     <tr
       className="transition-colors hover:bg-purple-50/50"
@@ -442,26 +478,34 @@ function FilaLote({ lote, isLast }: { lote: LoteListItemType; isLast: boolean })
         <p className="text-xs" style={{ color: colorDias(lote.diasParaVencer) }}>{textoDias(lote.diasParaVencer)}</p>
       </td>
       <td className="px-4 py-3.5">
-        <EstadoBadge {...alerta} />
+        <div className="flex flex-col items-start gap-1.5">
+          <BadgeVencimiento alerta={lote.alertaVencimiento} compacto />
+          <EstadoBadge {...estadoVisual(lote.estado)} />
+        </div>
       </td>
     </tr>
   );
 }
 
 function TarjetaLoteMobile({ lote }: { lote: LoteListItemType }) {
-  const alerta = getAlertaVencimiento(lote.diasParaVencer, lote.estado);
+  const colorAlerta = lote.alertaVencimiento
+    ? COLOR_ALERTA_VENCIMIENTO[lote.alertaVencimiento.nivel].dot
+    : estadoVisual(lote.estado).dot;
   return (
     <div
       className="rounded-2xl border bg-white p-4 shadow-sm"
-      // Barra de color a la izquierda: el estado se ve incluso antes de leer la etiqueta
-      style={{ borderColor: C.border, borderLeft: `4px solid ${alerta.dot}` }}
+      // Barra de color a la izquierda: la alerta del backend se ve antes de leer
+      style={{ borderColor: C.border, borderLeft: `4px solid ${colorAlerta}` }}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold" style={{ color: C.text }}>{lote.nombreComercial || lote.nombreGenerico}</p>
           <p className="text-xs" style={{ color: MUTED }}>{lote.codigo} · Lote {lote.numeroLote}</p>
         </div>
-        <EstadoBadge {...alerta} />
+        <div className="flex flex-col items-end gap-1.5">
+          <BadgeVencimiento alerta={lote.alertaVencimiento} compacto />
+          <EstadoBadge {...estadoVisual(lote.estado)} />
+        </div>
       </div>
       <div
         className="mt-3 grid grid-cols-2 gap-3 rounded-xl p-3 text-sm"

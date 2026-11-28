@@ -25,6 +25,8 @@ const DevolucionRoutes_1 = __importDefault(require("./Routes/DevolucionRoutes"))
 const DashboardRoutes_1 = __importDefault(require("./Routes/DashboardRoutes"));
 const ReporteRoutes_1 = __importDefault(require("./Routes/ReporteRoutes"));
 const BajaLoteVencidoRoutes_1 = __importDefault(require("./Routes/BajaLoteVencidoRoutes"));
+const DescuentoLoteRoutes_1 = __importDefault(require("./Routes/DescuentoLoteRoutes"));
+const AlertasVencimientoRoutes_1 = __importDefault(require("./Routes/AlertasVencimientoRoutes"));
 const path_1 = __importDefault(require("path"));
 const app = (0, express_1.default)();
 app.use((0, morgan_1.default)('dev'));
@@ -33,7 +35,7 @@ app.use(express_1.default.json());
 app.use((0, cors_1.default)(cors_2.corsConfig));
 app.use((0, cors_1.default)());
 const backendDir = path_1.default.dirname(__dirname);
-const uploadsPath = path_1.default.join(backendDir, "uploads");
+const uploadsPath = path_1.default.join(backendDir, "Uploads");
 app.use("/Uploads", express_1.default.static(uploadsPath));
 app.use('/api/Auth', AuthRoutes_1.default);
 app.use('/api/user', UserRoutes_1.default);
@@ -49,10 +51,13 @@ app.use('/api/PrincipioActivo', PrincipioActivoRoutes_1.default);
 app.use('/api/Compra', CompraLoteRoutes_1.default);
 app.use('/api/Lote', LoteRoutes_1.default);
 app.use('/api/Venta', VentaRoutes_1.default);
+app.use('/api/DescuentoLote', DescuentoLoteRoutes_1.default);
 app.use('/api/Devolucion', DevolucionRoutes_1.default);
 app.use('/api/Dashboard', DashboardRoutes_1.default);
 app.use('/api/Reporte', ReporteRoutes_1.default);
 app.use('/api/BajaLoteVencido', BajaLoteVencidoRoutes_1.default);
 app.use('/api/MermaLote', BajaLoteVencidoRoutes_1.default); // alias según el nombre real de la tabla
+app.use('/api/alertas-vencimiento', AlertasVencimientoRoutes_1.default);
+app.use('/api/AlertasVencimiento', AlertasVencimientoRoutes_1.default); // alias con la convención PascalCase del proyecto
 exports.default = app;
 //# sourceMappingURL=server.js.map

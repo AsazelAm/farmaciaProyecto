@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import BadgeVencimiento from "../../../../Components/Alertas/BadgeVencimiento";
 import Loading from "../../../../Helpers/Loading";
 import {
   DescargarReporteVencimientosExcelApi,
@@ -162,8 +163,13 @@ function FilaSemaforo({ lote }: { lote: LoteVencimientoType }) {
       <td className="px-4 py-3 text-xs text-gray-600">{lote.producto?.nombreGenerico ?? "—"}</td>
       <td className="px-4 py-3 text-xs text-gray-600">{lote.estadoLoteLabel}</td>
       <td className="px-4 py-3 text-right font-semibold text-gray-700">{lote.diasRestantes}</td>
-      <td className="px-4 py-3 text-right font-extrabold" style={{ color: est.color }}>
-        {lote.nivelLabel}
+      <td className="px-4 py-3 text-right">
+        <div className="flex flex-col items-end gap-1">
+          <span className="font-extrabold" style={{ color: est.color }}>
+            {lote.nivelLabel}
+          </span>
+          <BadgeVencimiento alerta={lote.alertaVencimiento} compacto />
+        </div>
       </td>
       <td className="px-4 py-3 text-right font-extrabold text-gray-800">
         {lote.valorEnRiesgo.toLocaleString("es-BO", { minimumFractionDigits: 2 })}

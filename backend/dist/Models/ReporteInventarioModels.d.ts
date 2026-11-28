@@ -1,8 +1,10 @@
+import { type NivelAlertaVencimiento } from '../Services/VencimientoService';
 export interface IFiltrosInventario {
     idLaboratorio?: number | null;
     idTipoProducto?: number | null;
     busqueda?: string | null;
     soloConStock?: boolean;
+    nivelAlerta?: NivelAlertaVencimiento;
 }
 declare function idValido(valor: any): number | null;
 declare const DataReporteInventario: {
@@ -23,29 +25,11 @@ declare const DataReporteInventario: {
             busqueda: string;
             soloConStock: boolean;
         };
-        lotes: {
-            idLote: number;
-            codigo: any;
-            numeroLote: any;
-            stock: number;
-            costoUnitario: number;
-            subtotal: number;
-            fechaVencimiento: any;
-            producto: {
-                idProducto: number;
-                nombreComercial: any;
-                nombreGenerico: any;
-                concentracion: any;
-            };
-            idLaboratorio: number;
-            laboratorio: any;
-            idTipoProducto: number;
-            tipoProducto: any;
-        }[];
+        lotes: any[];
         resumen: {
             totalLotes: number;
-            totalUnidades: number;
-            valorTotal: number;
+            totalUnidades: any;
+            valorTotal: any;
             porTipoProducto: {
                 tipoProducto: string;
                 lotes: number;

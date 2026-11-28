@@ -1,11 +1,5 @@
-import { PureComponent } from 'react'
+import DashboardAlertasVencimiento from "../../../Components/Alertas/DashboardAlertasVencimiento";
 
-export default class DashboardVendedorFarmaceutico extends PureComponent {
-  render() {
-    return (
-      <div>
-        hola VendedorFarmaceutico
-      </div>
-    )
-  }
+export default function DashboardVendedorFarmaceutico() {
+  return <DashboardAlertasVencimiento rol="vendedor farmacéutico" />;
 }

@@ -6,10 +6,32 @@ import {
   VentaEstadisticasSchema,
   LotesDisponiblesSchema,
   AlertaFEFOSchema,
+  AlertaVencimientoSchema,
+  type AlertaFEFOType,
+  type AlertaVencimientoType,
   type CreateVentaType,
   type UpdateVentaType,
   type IVentaFiltros,
 } from "../types"; // Asumiendo que tu index.ts está en ../types/index.ts
+
+type ErrorConAlerta = Error & {
+  alertaFEFO?: AlertaFEFOType;
+  alertaVencimiento?: AlertaVencimientoType;
+};
+
+/**
+ * El backend adjunta la alerta de vencimiento/FEFO al cuerpo del error. La
+ * conservamos en el `Error` para que el POS pueda mostrarla sin reimplementar
+ * umbrales ni depender del toast genérico.
+ */
+function errorConAlerta(data: any, fallback: string): ErrorConAlerta {
+  const error = new Error(data?.error || data?.message || fallback) as ErrorConAlerta;
+  const alertaFEFO = AlertaFEFOSchema.safeParse(data?.alertaFEFO);
+  if (alertaFEFO.success) error.alertaFEFO = alertaFEFO.data;
+  const alertaVencimiento = AlertaVencimientoSchema.safeParse(data?.alertaVencimiento);
+  if (alertaVencimiento.success) error.alertaVencimiento = alertaVencimiento.data;
+  return error;
+}
 
 // ── GET: Obtener Estadísticas ────────────────────────────────────────────────
 export async function GetEstadisticasVentasApi() {
@@ -70,10 +92,7 @@ export async function AddVentaApi(formData: CreateVentaType) {
     return data; // Devuelve { message, idVenta }
   } catch (error) {
     if (isAxiosError(error) && error.response) {
-      const axiosError = error as any;
-      const errorFinal = new Error(axiosError.response.data?.error || 'Error al crear la venta') as Error & { alertaFEFO?: any };
-      errorFinal.alertaFEFO = axiosError.response.data?.alertaFEFO;
-      throw errorFinal;
+      throw errorConAlerta(error.response.data, 'Error al crear la venta');
     }
     throw error;
   }
@@ -86,10 +105,7 @@ export async function UpdateVentaApi(idVenta: number, formData: UpdateVentaType)
     return data;
   } catch (error) {
     if (isAxiosError(error) && error.response) {
-      const axiosError = error as any;
-      const errorFinal = new Error(axiosError.response.data?.error || 'Error al actualizar la venta') as Error & { alertaFEFO?: any };
-      errorFinal.alertaFEFO = axiosError.response.data?.alertaFEFO;
-      throw errorFinal;
+      throw errorConAlerta(error.response.data, 'Error al actualizar la venta');
     }
     throw error;
   }

@@ -10,6 +10,7 @@ exports.idValido = idValido;
 exports.listaEstados = listaEstados;
 const db_1 = __importDefault(require("../config/db"));
 const ProductoDerivado_1 = require("./ProductoDerivado");
+const VencimientoService_1 = require("../Services/VencimientoService");
 // ═══════════════════════════════════════════════════════════════════════════
 // REPORTE DE CONTROL DE VENCIMIENTOS Y ALERTA FEFO
 // ---------------------------------------------------------------------------
@@ -237,6 +238,9 @@ const DataReporteVencimientos = {
             const nivel = clasificarNivel(diasRestantes);
             const idLoteFEFO = num(r.idLoteFEFO);
             return {
+                // El semáforo histórico se conserva; la alerta canónica viene del
+                // mismo servicio que usan lotes, descuentos, ventas y bajas.
+                ...(0, VencimientoService_1.conAlertaVencimiento)(r, { stock: num(r.stock), estado: r.estadoLote }),
                 idLote: num(r.idLote),
                 codigo: r.codigo,
                 numeroLote: r.numeroLote,

@@ -25,6 +25,7 @@ import type {
   DestinoDevVenta,
   VentaType,
   CompraType,
+  DetalleCompraType,
   CreateDevVentaType,
   CreateDevProveedorType,
   ResolverDevVentaType,
@@ -818,8 +819,11 @@ function CrearDevProveedorModal({ onClose, onCreated }: { onClose: () => void; o
     enabled: !!idCompra,
   });
 
-  const lineas = useMemo(
-    () => (compra?.detalles ?? []).flatMap((d) => (d.idLote == null ? [] : [{ ...d, idLote: d.idLote }])),
+  // GetCompraByIdApi devuelve datos sin validar: tipamos el detalle para evitar `any`.
+  const lineas = useMemo<Array<DetalleCompraType & { idLote: number }>>(
+    () => (compra?.detalles ?? []).flatMap((d: DetalleCompraType) =>
+      d.idLote == null ? [] : [{ ...d, idLote: d.idLote }]
+    ),
     [compra]
   );
 

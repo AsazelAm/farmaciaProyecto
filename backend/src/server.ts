@@ -24,6 +24,8 @@ import DevolucionRoutes from "./Routes/DevolucionRoutes";
 import DashboardRoutes from "./Routes/DashboardRoutes";
 import ReporteRoutes from "./Routes/ReporteRoutes";
 import BajaLoteVencidoRoutes from "./Routes/BajaLoteVencidoRoutes";
+import DescuentoLoteRoutes from "./Routes/DescuentoLoteRoutes";
+import AlertasVencimientoRoutes from "./Routes/AlertasVencimientoRoutes";
 
 import path from "path";
 
@@ -36,7 +38,7 @@ app.use(express.json())
 app.use(cors(corsConfig))
 app.use(cors())
 const backendDir = path.dirname(__dirname);
-const uploadsPath = path.join(backendDir, "uploads");
+const uploadsPath = path.join(backendDir, "Uploads");
 app.use("/Uploads", express.static(uploadsPath));
 
 app.use('/api/Auth', AuthRoute)
@@ -56,11 +58,14 @@ app.use('/api/Compra', CompraLoteRoutes);
 app.use('/api/Lote', LoteRoutes);
 
 app.use('/api/Venta', VentaRoutes);
+app.use('/api/DescuentoLote', DescuentoLoteRoutes);
 app.use('/api/Devolucion', DevolucionRoutes);
 
 app.use('/api/Dashboard', DashboardRoutes);
 app.use('/api/Reporte', ReporteRoutes);
 app.use('/api/BajaLoteVencido', BajaLoteVencidoRoutes);
 app.use('/api/MermaLote', BajaLoteVencidoRoutes); // alias según el nombre real de la tabla
+app.use('/api/alertas-vencimiento', AlertasVencimientoRoutes);
+app.use('/api/AlertasVencimiento', AlertasVencimientoRoutes); // alias con la convención PascalCase del proyecto
 
 export default app

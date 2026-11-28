@@ -2191,6 +2191,7 @@ class ReporteControllers {
                 idTipoProducto: req.query.idTipoProducto ?? null,
                 busqueda: req.query.busqueda ?? null,
                 soloConStock: req.query.soloConStock !== 'false',
+                nivelAlerta: req.query.nivelAlerta ?? undefined,
             };
             const datos = await ReporteInventarioModels_1.default.getDatos(filtros);
             res.status(200).json(datos);

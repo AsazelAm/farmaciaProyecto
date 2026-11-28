@@ -1,8 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
+const express_validator_1 = require("express-validator");
 const auth_1 = require("../Middleware/auth");
+const validation_1 = require("../Middleware/validation");
 const ReporteControllers_1 = require("../controllers/ReporteControllers");
+const VencimientoService_1 = require("../Services/VencimientoService");
 const router = (0, express_1.Router)();
 router.use(auth_1.authenticate);
 //  GET: datos del reporte de ventas (JSON) para previsualización
@@ -31,7 +34,7 @@ router.get('/DescargarExcelVencimientos', ReporteControllers_1.ReporteController
 router.get('/DescargarPdfVencimientos', ReporteControllers_1.ReporteControllers.DescargarPdfVencimientosC);
 //  GET: parámetros del reporte de inventario actual y valorización
 router.get('/GetParametrosInventario', ReporteControllers_1.ReporteControllers.GetParametrosInventarioC);
-router.get('/GetDatosInventario', ReporteControllers_1.ReporteControllers.GetDatosInventarioC);
+router.get('/GetDatosInventario', [(0, express_validator_1.query)('nivelAlerta').optional().isIn(VencimientoService_1.NIVELES_ALERTA_VENCIMIENTO).withMessage('Nivel de alerta no válido.')], validation_1.handleInputErrors, ReporteControllers_1.ReporteControllers.GetDatosInventarioC);
 router.get('/DescargarExcelInventario', ReporteControllers_1.ReporteControllers.DescargarExcelInventarioC);
 router.get('/DescargarPdfInventario', ReporteControllers_1.ReporteControllers.DescargarPdfInventarioC);
 //  GET: parámetros del reporte de devoluciones de clientes

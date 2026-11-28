@@ -57,18 +57,7 @@ declare const DataDashboard: {
         stockMinimo: number;
         stockTotal: number;
     }[]>;
-    getLotesPorVencer(dias?: number, limite?: number): Promise<{
-        idLote: number;
-        numeroLote: any;
-        codigoLote: any;
-        stock: number;
-        fechaVencimiento: any;
-        diasParaVencer: number;
-        idProducto: number;
-        nombreGenerico: any;
-        nombreComercial: any;
-        concentracion: any;
-    }[]>;
+    getLotesPorVencer(dias?: number, limite?: number): Promise<any[]>;
     getUltimasVentas(limite?: number): Promise<{
         idVenta: number;
         fechaCreacion: any;

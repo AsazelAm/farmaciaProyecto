@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const db_1 = __importDefault(require("../config/db"));
 const ProductoDerivado_1 = require("./ProductoDerivado");
+const VencimientoService_1 = require("../Services/VencimientoService");
 const DataLote = {
     // ── GET: Listar lotes con datos de producto/proveedor y alerta de vencimiento ──
     async listar(filtros) {
@@ -29,7 +30,11 @@ const DataLote = {
             queryParams.push(filtros.idProveedor);
         }
         if (filtros.soloProximosVencer) {
-            queryBase += ` AND l.fechaVencimiento <= DATE_ADD(NOW(), INTERVAL 30 DAY) AND l.estado = 'activo'`;
+            queryBase += ` AND l.fechaVencimiento BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND l.estado = 'activo'`;
+        }
+        if (filtros.nivelAlerta) {
+            queryBase += ` AND ${(0, VencimientoService_1.sqlNivelVencimiento)('l')} = ?`;
+            queryParams.push(filtros.nivelAlerta);
         }
         if (filtros.busqueda) {
             queryBase += ` AND (l.codigo LIKE ? OR l.numeroLote LIKE ? OR ${(0, ProductoDerivado_1.sqlNombreGenerico)('pr')} LIKE ? OR pr.nombreComercial LIKE ?)`;
@@ -50,7 +55,7 @@ const DataLote = {
                 l.estado, l.idProducto, l.idProveedor,
                 ${(0, ProductoDerivado_1.sqlNombreGenerico)('pr')} AS nombreGenerico, pr.nombreComercial, pr.codigoBarra,
                 pv.nombre AS proveedor,
-                DATEDIFF(l.fechaVencimiento, NOW()) AS diasParaVencer
+                ${(0, VencimientoService_1.sqlDiasRestantes)('l')} AS diasRestantes
             ${queryBase}
             ORDER BY l.fechaCreacion DESC, l.idLote DESC
             LIMIT ? OFFSET ?
@@ -59,8 +64,9 @@ const DataLote = {
         const data = await conection.query(queryFinal, queryParams);
         conection.release();
         const dataNormalizada = data.map((row) => ({
-            ...row,
-            diasParaVencer: Number(row.diasParaVencer ?? 0),
+            ...(0, VencimientoService_1.conAlertaVencimiento)(row, { stock: row.stock, estado: row.estado }),
+            // Compatibilidad: el front histórico lee diasParaVencer.
+            diasParaVencer: Number(row.diasRestantes ?? 0),
         }));
         return { data: dataNormalizada, total };
     },
@@ -72,7 +78,7 @@ const DataLote = {
                 l.*,
                 ${(0, ProductoDerivado_1.sqlNombreGenerico)('pr')} AS nombreGenerico, pr.nombreComercial, pr.codigoBarra,
                 pv.nombre AS proveedor,
-                DATEDIFF(l.fechaVencimiento, NOW()) AS diasParaVencer
+                ${(0, VencimientoService_1.sqlDiasRestantes)('l')} AS diasRestantes
             FROM lote l
             INNER JOIN producto  pr ON pr.idProducto  = l.idProducto
             INNER JOIN proveedor pv ON pv.idProveedor = l.idProveedor
@@ -81,7 +87,11 @@ const DataLote = {
         conection.release();
         if (result.length === 0)
             return null;
-        return { ...result[0], diasParaVencer: Number(result[0].diasParaVencer ?? 0) };
+        const fila = result[0];
+        return {
+            ...(0, VencimientoService_1.conAlertaVencimiento)(fila, { stock: fila.stock, estado: fila.estado }),
+            diasParaVencer: Number(fila.diasRestantes ?? 0),
+        };
     },
 };
 exports.default = DataLote;

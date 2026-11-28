@@ -1,8 +1,10 @@
+import { type NivelAlertaVencimiento } from '../Services/VencimientoService';
 export interface ILoteFiltros {
     estado?: 'pendiente' | 'activo' | 'vencido' | 'cancelado' | 'cuarentena' | 'devuelto';
     idProducto?: number;
     idProveedor?: number;
     soloProximosVencer?: boolean;
+    nivelAlerta?: NivelAlertaVencimiento;
     busqueda?: string;
     pagina?: number;
     porPagina?: number;

@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import BadgeVencimiento from "../../../../Components/Alertas/BadgeVencimiento";
 import Loading from "../../../../Helpers/Loading";
 import {
   DescargarReporteInventarioExcelApi,
@@ -25,6 +26,7 @@ import type {
   LoteInventarioType,
   ReporteInventarioDatosType,
   ReporteInventarioFiltrosType,
+  NivelAlertaVencimiento,
 } from "../../../../types";
 
 const COLORS = {
@@ -139,7 +141,17 @@ function FilaInventario({ lote }: { lote: LoteInventarioType }) {
       <td className="px-4 py-3 text-xs text-gray-600">{lote.producto.concentracion ?? "—"}</td>
       <td className="px-4 py-3 text-xs text-gray-600">{lote.laboratorio}</td>
       <td className="px-4 py-3 text-xs text-gray-600">{lote.tipoProducto ?? "Sin tipo"}</td>
-      <td className="px-4 py-3 text-xs text-gray-600">{lote.fechaVencimiento ?? "—"}</td>
+      <td className="px-4 py-3 text-xs text-gray-600">
+        <div className="flex flex-col gap-1">
+          <span>{lote.fechaVencimiento ?? "—"}</span>
+          {lote.diasRestantes !== undefined && lote.diasRestantes !== null && (
+            <span className="text-[10px] text-gray-400">{lote.diasRestantes} días</span>
+          )}
+        </div>
+      </td>
+      <td className="px-4 py-3">
+        <BadgeVencimiento alerta={lote.alertaVencimiento} compacto />
+      </td>
       <td className="px-4 py-3 text-right font-semibold text-gray-700">
         {lote.stock.toLocaleString("es-BO")}
       </td>
@@ -159,6 +171,7 @@ export default function ReporteInventario() {
     idTipoProducto: undefined,
     busqueda: undefined,
     soloConStock: true,
+    nivelAlerta: undefined,
   });
   const [filtrosEdit, setFiltrosEdit] = useState<ReporteInventarioFiltrosType>(filtrosAplicados);
   const [busquedaInput, setBusquedaInput] = useState<string>("");
@@ -184,6 +197,7 @@ export default function ReporteInventario() {
       idTipoProducto: filtrosEdit.idTipoProducto,
       busqueda: busquedaInput.trim() === "" ? undefined : busquedaInput.trim(),
       soloConStock: filtrosEdit.soloConStock ?? true,
+      nivelAlerta: filtrosEdit.nivelAlerta,
     });
   };
 
@@ -193,6 +207,7 @@ export default function ReporteInventario() {
       idTipoProducto: undefined,
       busqueda: undefined,
       soloConStock: true,
+      nivelAlerta: undefined,
     };
     setFiltrosEdit(limpio);
     setBusquedaInput("");
@@ -260,6 +275,26 @@ export default function ReporteInventario() {
                   {t.nombre}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Alerta de vencimiento</label>
+            <select
+              value={filtrosEdit.nivelAlerta ?? ""}
+              onChange={(e) =>
+                setFiltro({
+                  nivelAlerta: (e.target.value || undefined) as NivelAlertaVencimiento | undefined,
+                })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-purple-200 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
+            >
+              <option value="">Todas</option>
+              <option value="vencido">Vencido</option>
+              <option value="critico">Crítico (0–30d)</option>
+              <option value="alerta_descuento">Alerta de descuento (31–90d)</option>
+              <option value="preventivo">Preventivo (91–120d)</option>
+              <option value="normal">Normal (&gt; 120d)</option>
             </select>
           </div>
 
@@ -407,6 +442,7 @@ export default function ReporteInventario() {
                     "LABORATORIO",
                     "TIPO",
                     "VENCIMIENTO",
+                    "ALERTA",
                     "STOCK",
                     "COSTO",
                     "SUBTOTAL",
@@ -420,7 +456,7 @@ export default function ReporteInventario() {
               <tbody className="divide-y divide-gray-100">
                 {lotes.length === 0 ? (
                   <tr>
-                    <td colSpan={11}>
+                    <td colSpan={12}>
                       <EmptyBox mensaje="Sin lotes que cumplan los filtros aplicados" />
                     </td>
                   </tr>

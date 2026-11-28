@@ -1,5 +1,6 @@
 import conectar from '../config/db';
 import { sqlNombreGenerico, sqlConcentracion } from './ProductoDerivado';
+import { conAlertaVencimiento } from '../Services/VencimientoService';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // REPORTE DE CONTROL DE VENCIMIENTOS Y ALERTA FEFO
@@ -266,6 +267,9 @@ const DataReporteVencimientos = {
             const nivel = clasificarNivel(diasRestantes);
             const idLoteFEFO = num(r.idLoteFEFO);
             return {
+                // El semáforo histórico se conserva; la alerta canónica viene del
+                // mismo servicio que usan lotes, descuentos, ventas y bajas.
+                ...conAlertaVencimiento(r, { stock: num(r.stock), estado: r.estadoLote }),
                 idLote: num(r.idLote),
                 codigo: r.codigo,
                 numeroLote: r.numeroLote,

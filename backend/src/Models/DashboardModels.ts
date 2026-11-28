@@ -1,5 +1,6 @@
 import conectar from '../config/db';
 import { sqlNombreGenerico, sqlConcentracion } from './ProductoDerivado';
+import { conAlertaVencimiento } from '../Services/VencimientoService';
 
 // ─── Utilidad interna ────────────────────────────────────────────────────────
 // El driver de MariaDB devuelve COUNT/SUM como BigInt o string según la columna
@@ -298,6 +299,7 @@ const DataDashboard = {
             `, [dias, limite]);
 
             return (rows as any[]).map((l: any) => ({
+                ...conAlertaVencimiento(l, { stock: l.stock, estado: 'activo' }),
                 idLote: num(l.idLote),
                 numeroLote: l.numeroLote,
                 codigoLote: l.codigoLote,

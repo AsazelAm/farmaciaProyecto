@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DIAS_DETECCION_PERMITIDOS = exports.ACCIONES_BAJA = exports.ESTADOS_BAJA = void 0;
 const db_1 = __importDefault(require("../config/db"));
 const ProductoDerivado_1 = require("./ProductoDerivado");
+const VencimientoService_1 = require("../Services/VencimientoService");
 exports.ESTADOS_BAJA = ['pendiente', 'aprobada', 'ejecutada', 'anulada'];
 exports.ACCIONES_BAJA = ['cuarentena', 'baja_merma', 'destruccion', 'devolucion_proveedor'];
 exports.DIAS_DETECCION_PERMITIDOS = [30, 60, 90];
@@ -100,7 +101,7 @@ const SELECT_BAJA = `
 `;
 function normalizarDeteccion(row) {
     return {
-        ...row,
+        ...(0, VencimientoService_1.conAlertaVencimiento)(row, { stock: row.stock, estado: row.estado }),
         stock: num(row.stock),
         precioCompra: num(row.precioCompra),
         stockTotal: num(row.stockTotal),
@@ -110,11 +111,12 @@ function normalizarDeteccion(row) {
 }
 function normalizarBaja(row) {
     return {
-        ...row,
+        ...(0, VencimientoService_1.conAlertaVencimiento)(row, { stock: row.stockActual, estado: row.estadoLote }),
         cantidadAfectada: num(row.cantidadAfectada),
         costoUnitario: num(row.costoUnitario),
         montoPerdida: num(row.montoPerdida),
         stockActual: num(row.stockActual),
+        precioCompraActual: num(row.precioCompraActual),
         montoNotaCredito: num(row.montoNotaCredito),
         diasRestantes: num(row.diasRestantes),
     };
@@ -231,35 +233,32 @@ const DataBajaLoteVencido = {
         }
     },
     // ── Lote a gestionar (para validaciones del registro) ───────────────────
-    async obtenerLoteParaBaja(idLote) {
-        const connection = await db_1.default.getConnection();
-        try {
-            const rows = await connection.query(`
-                SELECT
-                    l.idLote, l.codigo, l.numeroLote, l.stock,
-                    l.precioCompra, l.estado, l.idProducto, l.idProveedor,
-                    DATE_FORMAT(l.fechaVencimiento, '%Y-%m-%d') AS fechaVencimiento,
-                    DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes,
-                    IF(l.fechaVencimiento <= CURDATE(), 1, 0) AS estaVencido,
-                    pr.nombreComercial
-                FROM lote l
-                INNER JOIN producto pr ON pr.idProducto = l.idProducto
-                WHERE l.idLote = ?
-            `, [idLote]);
-            if (rows.length === 0)
-                return null;
-            const r = rows[0];
-            return {
-                ...r,
-                stock: num(r.stock),
-                precioCompra: num(r.precioCompra),
-                diasRestantes: num(r.diasRestantes),
-                estaVencido: num(r.estaVencido) === 1,
-            };
-        }
-        finally {
-            connection.release();
-        }
+    // `forUpdate` bloquea la fila del lote dentro de una transacción para
+    // serializar registros concurrentes sobre el mismo lote.
+    async obtenerLoteParaBaja(idLote, executor = db_1.default, forUpdate = false) {
+        const lock = forUpdate ? ' FOR UPDATE' : '';
+        const rows = await executor.query(`
+            SELECT
+                l.idLote, l.codigo, l.numeroLote, l.stock,
+                l.precioCompra, l.estado, l.idProducto, l.idProveedor,
+                DATE_FORMAT(l.fechaVencimiento, '%Y-%m-%d') AS fechaVencimiento,
+                DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes,
+                IF(l.fechaVencimiento <= CURDATE(), 1, 0) AS estaVencido,
+                pr.nombreComercial
+            FROM lote l
+            INNER JOIN producto pr ON pr.idProducto = l.idProducto
+            WHERE l.idLote = ?${lock}
+        `, [idLote]);
+        if (rows.length === 0)
+            return null;
+        const r = rows[0];
+        return {
+            ...r,
+            stock: num(r.stock),
+            precioCompra: num(r.precioCompra),
+            diasRestantes: num(r.diasRestantes),
+            estaVencido: num(r.estaVencido) === 1,
+        };
     },
     // ── Devolución a proveedor vinculada (validación + prorrateo de NC) ─────
     async obtenerDevolucionParaBaja(idDevolucionProveedor, idLote, executor = db_1.default) {
@@ -291,15 +290,28 @@ const DataBajaLoteVencido = {
         };
     },
     /** Evita abrir dos gestiones simultáneas sobre el mismo lote. */
-    async obtenerBajaActivaPorLote(idLote) {
-        const rows = await db_1.default.query(`
+    // Dentro de una transacción usar `forUpdate` para bloquear la fila activa.
+    async obtenerBajaActivaPorLote(idLote, executor = db_1.default, forUpdate = false) {
+        const lock = forUpdate ? ' FOR UPDATE' : '';
+        const rows = await executor.query(`
             SELECT idBajaVencimiento, estado
             FROM mermalote
             WHERE idLote = ? AND estado IN ('pendiente','aprobada')
             ORDER BY idBajaVencimiento DESC
-            LIMIT 1
+            LIMIT 1${lock}
         `, [idLote]);
         return rows[0] ?? null;
+    },
+    /** Suma de unidades ya reservadas por bajas pendientes/aprobadas del lote. */
+    // `forUpdate` bloquea las filas consideradas para evitar carreras al registrar.
+    async obtenerReservaActivaPorLote(idLote, executor = db_1.default, forUpdate = false) {
+        const lock = forUpdate ? ' FOR UPDATE' : '';
+        const rows = await executor.query(`
+            SELECT COALESCE(SUM(cantidadAfectada), 0) AS reservado
+            FROM mermalote
+            WHERE idLote = ? AND estado IN ('pendiente','aprobada')${lock}
+        `, [idLote]);
+        return num(rows[0]?.reservado);
     },
     async obtenerSucursal(idSucursal) {
         const rows = await db_1.default.query(`SELECT idSucursal, nombre, estado FROM sucursal WHERE idSucursal = ?`, [idSucursal]);
@@ -315,13 +327,13 @@ const DataBajaLoteVencido = {
         return rows[0] ?? null;
     },
     // ── INSERT: registrar una baja en estado 'pendiente' ────────────────────
-    async insertar(datos, idUsuario, costoUnitario, montoPerdidaEstimado, fechaDeteccion) {
-        const result = await db_1.default.query(`
+    async insertar(datos, idUsuario, costoUnitario, montoPerdidaEstimado, fechaDeteccion, executor = db_1.default) {
+        const result = await executor.query(`
             INSERT INTO mermalote
                 (idLote, idSucursal, idUsuario, idDevolucionProveedor,
                  cantidadAfectada, costoUnitario, montoPerdida,
                  accionTomada, estado, fechaDeteccion, motivoDetalle)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ${fechaDeteccion ? '?' : 'NOW()'}, ?)
         `, [
             datos.idLote,
             datos.idSucursal ?? null,
@@ -331,7 +343,7 @@ const DataBajaLoteVencido = {
             costoUnitario,
             montoPerdidaEstimado,
             datos.accionTomada,
-            fechaDeteccion,
+            ...(fechaDeteccion ? [fechaDeteccion] : []),
             datos.motivoDetalle ?? null,
         ]);
         return Number(result.insertId);

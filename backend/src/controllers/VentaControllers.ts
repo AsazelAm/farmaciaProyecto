@@ -49,6 +49,12 @@ export class VentaControllers {
         try {
             const datos = req.body;
 
+            // IVA declarado por el POS (0.13). Se sanea aquí para que un valor
+            // inválido no altere el total calculado dentro de la transacción.
+            // Sin tasa => 0, igual que las ventas históricas del sistema.
+            const tasa = Number(datos.tasaImpuesto);
+            datos.tasaImpuesto = Number.isFinite(tasa) && tasa >= 0 && tasa <= 1 ? tasa : 0;
+
             // NOTA: En un entorno real, idUsuario debería venir del token (ej. req.user.idUsuario)
             // Aquí lo tomamos del body o de una variable de entorno simulada si no usas JWT aún.
             const idUsuario = req.body.idUsuario || 1;
@@ -71,6 +77,17 @@ export class VentaControllers {
                         error: `Stock insuficiente para el producto #${detalle.idProducto}. Disponible: ${stockDisponible}, solicitado: ${detalle.cantidad}.`,
                     });
                 }
+            }
+
+            // 2b. Bloqueo centralizado de lotes vencidos: gana aunque el estado en
+            //     BD todavía diga 'activo' y aunque se solicite desvío FEFO.
+            const loteVencido = await DataVenta.ValidarLotesVencidos(datos.detalles);
+            if (loteVencido) {
+                return res.status(400).json({
+                    error: loteVencido.mensaje,
+                    loteVencido,
+                    alertaVencimiento: loteVencido.alertaVencimiento,
+                });
             }
 
             // 3. Regla FEFO: el lote despachado debe ser el de vencimiento más próximo.
@@ -117,9 +134,21 @@ export class VentaControllers {
         try {
             const idVenta = Number(req.params.idVenta);
             const datos = req.body;
+            const tasa = Number(datos.tasaImpuesto);
+            datos.tasaImpuesto = Number.isFinite(tasa) && tasa >= 0 && tasa <= 1 ? tasa : 0;
 
             if (!datos.detalles || datos.detalles.length === 0) {
                 return res.status(400).json({ error: 'Debe ingresar al menos un producto para actualizar la venta' });
+            }
+
+            // Un lote vencido nunca se edita en una venta, aunque esté 'activo' en BD.
+            const loteVencido = await DataVenta.ValidarLotesVencidos(datos.detalles);
+            if (loteVencido) {
+                return res.status(400).json({
+                    error: loteVencido.mensaje,
+                    loteVencido,
+                    alertaVencimiento: loteVencido.alertaVencimiento,
+                });
             }
 
             // Regla FEFO también aplica a la edición de ventas pendientes.

@@ -102,7 +102,7 @@ const DataCompra = {
         // igual que ya haces en el listado de lotes (LoteListItemSchema).
         const detalles = await conection.query(`
             SELECT 
-                dc.cantidad, dc.precioUnitario,
+                dc.cantidad, dc.cantidadRecibida, dc.cantidadRechazada, dc.precioUnitario,
                 dc.descuento, dc.subtotal, dc.estado as estadoDetalle,
                 l.idLote, l.numeroLote, l.codigo, l.fechaVencimiento, l.fechaFabricacion,
                 l.stock, l.precioCompra, l.estado as estadoLote,
@@ -175,9 +175,10 @@ const DataCompra = {
                 const subtotalLote = (lote.stock * lote.precioCompra) - lote.descuento;
                 await conection.query(`
                     INSERT INTO detallecompra (
-                        cantidad, precioUnitario, descuento, subtotal, estado, idLote, idCompra
-                    ) VALUES (?, ?, ?, ?, 'activo', ?, ?)
+                        cantidad, cantidadRecibida, cantidadRechazada, precioUnitario, descuento, subtotal, estado, idLote, idCompra
+                    ) VALUES (?, ?, 0, ?, ?, ?, 'activo', ?, ?)
                 `, [
+                    lote.stock,
                     lote.stock,
                     lote.precioCompra,
                     lote.descuento,
@@ -441,9 +442,10 @@ const DataCompra = {
                 const subtotalLote = (lote.stock * lote.precioCompra) - lote.descuento;
                 await conection.query(`
                     INSERT INTO detallecompra (
-                        cantidad, precioUnitario, descuento, subtotal, estado, idLote, idCompra
-                    ) VALUES (?, ?, ?, ?, 'activo', ?, ?)
+                        cantidad, cantidadRecibida, cantidadRechazada, precioUnitario, descuento, subtotal, estado, idLote, idCompra
+                    ) VALUES (?, ?, 0, ?, ?, ?, 'activo', ?, ?)
                 `, [
+                    lote.stock,
                     lote.stock,
                     lote.precioCompra,
                     lote.descuento,

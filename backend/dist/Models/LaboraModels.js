@@ -19,13 +19,16 @@ const DataLabora = {
     },
     async UpdateRutaimg(ruta, idLaboratorio) {
         const Conexion = await db_1.default.getConnection();
+        const [anterior] = await Conexion.query(`
+            SELECT img FROM laboratorio WHERE idLaboratorio = ? LIMIT 1;
+        `, [idLaboratorio]);
         await Conexion.query(`
             UPDATE laboratorio SET
             img = ?
             WHERE idLaboratorio = ?
             `, [ruta, idLaboratorio]);
         Conexion.release();
-        return "Imagen Guardado correctamente";
+        return anterior?.img ?? null;
     },
     async UpdateLabM(id_lab, nombre) {
         const Conexion = await db_1.default.getConnection();

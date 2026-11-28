@@ -25,6 +25,50 @@ export const UserSchema = z.object({
 });
 export const GetUserSchema = z.array(UserSchema);
 
+// ============================================================================
+// ALERTAS DE VENCIMIENTO (fuente canónica del backend)
+// Los umbrales NO se recalculan aquí: el backend envía `alertaVencimiento` en
+// cada lote. Este schema solo transporta y pinta esa decisión.
+// ============================================================================
+export const NIVELES_ALERTA_VENCIMIENTO = [
+  "vencido",
+  "critico",
+  "alerta_descuento",
+  "preventivo",
+  "normal",
+] as const;
+export const NivelAlertaVencimientoSchema = z.enum(NIVELES_ALERTA_VENCIMIENTO);
+export type NivelAlertaVencimiento = z.infer<typeof NivelAlertaVencimientoSchema>;
+
+export const AlertaVencimientoSchema = z.object({
+  nivel: NivelAlertaVencimientoSchema,
+  diasRestantes: z.number().nullable(),
+  etiqueta: z.string(),
+  puedeVenderse: z.boolean(),
+  elegibleParaDescuento: z.boolean(),
+  advertencia: z.string(),
+});
+export type AlertaVencimientoType = z.infer<typeof AlertaVencimientoSchema>;
+
+export const ETIQUETA_ALERTA_VENCIMIENTO: Record<NivelAlertaVencimiento, string> = {
+  vencido: "Vencido",
+  critico: "Crítico",
+  alerta_descuento: "Alerta de descuento",
+  preventivo: "Preventivo",
+  normal: "Normal",
+};
+
+export const COLOR_ALERTA_VENCIMIENTO: Record<
+  NivelAlertaVencimiento,
+  { bg: string; text: string; border: string; dot: string }
+> = {
+  vencido: { bg: "#FEE2E2", text: "#B91C1C", border: "#FECACA", dot: "#DC2626" },
+  critico: { bg: "#FFEDD5", text: "#C2410C", border: "#FED7AA", dot: "#F97316" },
+  alerta_descuento: { bg: "#FEF3C7", text: "#B45309", border: "#FDE68A", dot: "#F59E0B" },
+  preventivo: { bg: "#ECFDF5", text: "#047857", border: "#A7F3D0", dot: "#10B981" },
+  normal: { bg: "#F3F4F6", text: "#4B5563", border: "#E5E7EB", dot: "#9CA3AF" },
+};
+
 const GetUsuarioSchema= z.object({
     idUsuario: z.number(),
   ci: z.string(),
@@ -288,6 +332,8 @@ export const ProductoArray = z.object({
     idTipoProd: z.number(),
     nombre:     z.string(),
   })).optional(),
+  // Alerta del lote con vencimiento más próximo y stock (búsqueda del POS).
+  alertaVencimiento:   AlertaVencimientoSchema.optional(),
 });
 export const ProductoShcemass = z.array(ProductoArray);
 
@@ -507,6 +553,10 @@ export const LoteListItemSchema = z.object({
   codigoBarra: z.string().optional(),
   proveedor: z.string(),
   diasParaVencer: z.number(),
+  // Campos canónicos de alerta (el backend los calcula con CURDATE()).
+  diasRestantes: z.number().nullable().optional(),
+  nivelAlerta: NivelAlertaVencimientoSchema.optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 
 export const LoteListSchema = z.array(LoteListItemSchema);
@@ -518,6 +568,7 @@ export const LoteFiltrosSchema = z.object({
   idProducto: z.number().optional(),
   idProveedor: z.number().optional(),
   soloProximosVencer: z.boolean().optional(),
+  nivelAlerta: NivelAlertaVencimientoSchema.optional(),
   busqueda: z.string().optional(),
   pagina: z.number().optional(),
   porPagina: z.number().optional(),
@@ -549,6 +600,8 @@ export const DetalleVentaSchema = z.object({
   concentracion: z.string().nullable().optional(),
   requiereReceta: z.union([z.number(), z.boolean()]).optional(),
   nombreLaboratorio: z.string().optional(),
+  diasRestantes: z.number().nullable().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 
 export type DetalleVentaType = z.infer<typeof DetalleVentaSchema>;
@@ -609,6 +662,9 @@ export const CreateVentaSchema = z.object({
   descuentoTotal: z.number(),
   subtotal: z.number(),
   total: z.number(),
+  // El POS declara el IVA; el backend recalcula subtotal/descuento/total y
+  // aplica esta tasa sobre la base ya descontada.
+  tasaImpuesto: z.number().min(0).max(1).optional(),
   observaciones: z.string().optional(),
   permitirDesvioFEFO: z.boolean().optional(),
   motivoDesvioFEFO: z.string().optional(),
@@ -665,10 +721,169 @@ export const LoteDisponibleSchema = z.object({
   stock: z.number(),
   fechaVencimiento: z.string(),
   precioCompra: z.union([z.number(), z.string()]).transform(Number),
+  // Campos de campaña vigente (los devuelve /Venta/GetLotesDisponibles/:idProducto)
+  estado: z.string().optional(),
+  diasRestantes: z.number().optional(),
+  precioProducto: z.number().optional(),
+  descuentoVigente: z.boolean().optional(),
+  tipoDescuento: z.enum(['porcentaje', 'monto']).nullable().optional(),
+  valorDescuento: z.number().nullable().optional(),
+  descuentoUnitario: z.number().optional(),
+  precioFinal: z.number().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 
 export const LotesDisponiblesSchema = z.array(LoteDisponibleSchema);
 export type LoteDisponibleType = z.infer<typeof LoteDisponibleSchema>;
+
+// ========================================================================
+// TYPES: GESTIÓN DE DESCUENTOS POR LOTE
+// ========================================================================
+
+// DECIMAL de MariaDB llega como string: transformamos en todos los montos.
+const descuentoMonto = z.union([z.number(), z.string()]).transform(Number);
+const descuentoBooleano = z.union([z.number(), z.boolean()]).transform((valor) => Boolean(Number(valor)));
+
+export const TipoDescuentoSchema = z.enum(['porcentaje', 'monto']);
+export type TipoDescuento = z.infer<typeof TipoDescuentoSchema>;
+
+// Nombre propio para no chocar con el semáforo del reporte de vencimientos.
+export const NivelUrgenciaDescuentoSchema = z.enum(['critico', 'proximo', 'normal']);
+export type NivelUrgenciaDescuento = z.infer<typeof NivelUrgenciaDescuentoSchema>;
+
+export const EstadoDescuentoFiltroSchema = z.enum(['todos', 'con', 'sin', 'vigente', 'inactivo']);
+export type EstadoDescuentoFiltro = z.infer<typeof EstadoDescuentoFiltroSchema>;
+
+/** Fila del listado FEFO con la campaña de descuento ya proyectada. */
+export const LoteDescuentoSchema = z.object({
+  idLote: z.number(),
+  codigo: z.string(),
+  numeroLote: z.string(),
+  stock: z.number(),
+  stockDisponible: z.number(),
+  fechaVencimiento: z.string(),
+  diasParaVencer: z.number(),
+  nivelVencimiento: NivelUrgenciaDescuentoSchema,
+  idProducto: z.number(),
+  nombreComercial: z.string(),
+  codigoBarra: z.string(),
+  precioOriginal: descuentoMonto,
+  idDescuentoLote: z.number().nullable(),
+  tipoDescuento: TipoDescuentoSchema.nullable(),
+  valor: descuentoMonto.nullable(),
+  activo: descuentoBooleano,
+  motivo: z.string().nullable(),
+  fechaInicio: z.string().nullable(),
+  fechaFin: z.string().nullable(),
+  descuentoVigente: descuentoBooleano,
+  descuentoUnitario: descuentoMonto,
+  precioFinal: descuentoMonto,
+  // Clasificación canónica (el histórico `nivelVencimiento` se conserva arriba).
+  nivelAlerta: NivelAlertaVencimientoSchema.optional(),
+  diasRestantes: z.number().nullable().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
+});
+
+export const LotesDescuentoListSchema = z.array(LoteDescuentoSchema);
+export type LoteDescuentoType = z.infer<typeof LoteDescuentoSchema>;
+
+/** Input para crear/actualizar (uno o muchos lotes a la vez). */
+export const DescuentoLoteInputSchema = z.object({
+  idLote: z.number().int().positive(),
+  tipoDescuento: TipoDescuentoSchema,
+  valor: z.number().min(0),
+  activo: z.boolean(),
+  motivo: z.string().max(150).nullable().optional(),
+  fechaInicio: z.string().nullable().optional(),
+  fechaFin: z.string().nullable().optional(),
+  // Obligatorio en el backend para lotes de 0-30 días.
+  confirmarCritico: z.boolean().optional(),
+});
+export type DescuentoLoteInputType = z.infer<typeof DescuentoLoteInputSchema>;
+
+export const DescuentoVigenteSchema = z.object({
+  idDescuentoLote: z.number(),
+  idLote: z.number(),
+  tipoDescuento: TipoDescuentoSchema,
+  valor: descuentoMonto,
+  motivo: z.string().nullable(),
+  fechaInicio: z.string().nullable(),
+  fechaFin: z.string().nullable(),
+  precioUnitario: descuentoMonto,
+  descuentoUnitario: descuentoMonto,
+  precioFinal: descuentoMonto,
+});
+export type DescuentoVigenteType = z.infer<typeof DescuentoVigenteSchema>;
+
+export const DescuentoVigenteResponseSchema = z.object({
+  vigente: z.boolean(),
+  descuento: DescuentoVigenteSchema.nullable(),
+});
+
+export const DescuentosVigentesResponseSchema = z.object({
+  descuentos: z.array(DescuentoVigenteSchema),
+});
+
+export const DescuentoLoteFiltrosSchema = z.object({
+  busqueda: z.string().optional(),
+  vencimientoDesde: z.string().optional(),
+  vencimientoHasta: z.string().optional(),
+  nivelVencimiento: NivelUrgenciaDescuentoSchema.optional(),
+  nivelAlerta: NivelAlertaVencimientoSchema.optional(),
+  estadoDescuento: EstadoDescuentoFiltroSchema.optional(),
+  pagina: z.number().optional(),
+  porPagina: z.number().optional(),
+});
+export type IDescuentoLoteFiltros = z.infer<typeof DescuentoLoteFiltrosSchema>;
+
+// ── Respuesta de /alertas-vencimiento (resumen y listado) ─────────────────────
+export const AlertaVencimientoLoteSchema = z.object({
+  idLote: z.number(),
+  codigo: z.string(),
+  numeroLote: z.string(),
+  estado: z.string(),
+  stock: z.number(),
+  stockDisponible: z.number(),
+  fechaVencimiento: z.string(),
+  diasRestantes: z.number().nullable(),
+  nivelAlerta: NivelAlertaVencimientoSchema,
+  idProducto: z.number(),
+  nombreComercial: z.string(),
+  codigoBarra: z.string(),
+  precioProducto: z.number(),
+  idDescuentoLote: z.number().nullable(),
+  tipoDescuento: z.enum(['porcentaje', 'monto']).nullable(),
+  valorDescuento: descuentoMonto.nullable(),
+  descuentoUnitario: z.number(),
+  descuentoVigente: z.boolean(),
+  alertaVencimiento: AlertaVencimientoSchema,
+});
+export type AlertaVencimientoLoteType = z.infer<typeof AlertaVencimientoLoteSchema>;
+
+export const ResumenAlertasVencimientoSchema = z.object({
+  porNivel: z.record(z.object({ totalLotes: z.number(), unidades: z.number() })),
+  totalLotes: z.number(),
+  vencidos: z.number(),
+  criticos: z.number(),
+  criticosYVencidos: z.number(),
+  topUrgentes: z.array(AlertaVencimientoLoteSchema),
+});
+export type ResumenAlertasVencimientoType = z.infer<typeof ResumenAlertasVencimientoSchema>;
+
+export const AlertasVencimientoResponseSchema = z.object({
+  data: z.array(AlertaVencimientoLoteSchema),
+  total: z.number(),
+});
+export type AlertasVencimientoResponseType = z.infer<typeof AlertasVencimientoResponseSchema>;
+
+export const AlertasVencimientoFiltrosSchema = z.object({
+  nivel: NivelAlertaVencimientoSchema.optional(),
+  busqueda: z.string().optional(),
+  pagina: z.number().optional(),
+  porPagina: z.number().optional(),
+  limite: z.number().optional(),
+});
+export type IAlertasVencimientoFiltros = z.infer<typeof AlertasVencimientoFiltrosSchema>;
 
 // ========================================================================
 // TYPES: DASHBOARD PRINCIPAL (MÃ‰TRICAS, GRÃFICOS Y ALERTAS)
@@ -779,6 +994,8 @@ export const LotePorVencerSchema = z.object({
   nombreGenerico: z.string(),
   nombreComercial: z.string().nullable(),
   concentracion: z.string().nullable(),
+  diasRestantes: z.number().nullable().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 export const LotesPorVencerSchema = z.array(LotePorVencerSchema);
 export type LotesPorVencerType = z.infer<typeof LotesPorVencerSchema>;
@@ -1192,6 +1409,8 @@ export const LoteVencimientoSchema = z.object({
   tipoProducto: z.string().nullable(),
   idProveedor: z.number(),
   proveedor: z.string(),
+  // Clasificación canónica del servicio centralizado (el histórico `nivel` se conserva).
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 export const LotesVencimientoSchema = z.array(LoteVencimientoSchema);
 export type LoteVencimientoType = z.infer<typeof LoteVencimientoSchema>;
@@ -1315,6 +1534,8 @@ export const AlertaFEFOSchema = z.object({
   diasRestantesFEFO: z.number().optional(),
   stockLoteFEFO: z.number().optional(),
   diasDiferencia: z.number().optional(),
+  vencido: z.boolean().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
   mensaje: z.string(),
 });
 export type AlertaFEFOType = z.infer<typeof AlertaFEFOSchema>;
@@ -1335,6 +1556,8 @@ export const LoteInventarioSchema = z.object({
   costoUnitario: z.number(),
   subtotal: z.number(),
   fechaVencimiento: z.string().nullable(),
+  diasRestantes: z.number().nullable().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
   producto: InventarioProductoSchema,
   idLaboratorio: z.number(),
   laboratorio: z.string(),
@@ -1406,6 +1629,7 @@ export const ReporteInventarioFiltrosSchema = z.object({
   idTipoProducto: z.number().optional(),
   busqueda: z.string().optional(),
   soloConStock: z.boolean().optional(),
+  nivelAlerta: NivelAlertaVencimientoSchema.optional(),
 });
 export type ReporteInventarioFiltrosType = z.infer<typeof ReporteInventarioFiltrosSchema>;
 
@@ -1946,6 +2170,7 @@ export const LoteParaBajaSchema = z.object({
   proveedor: z.string().nullable().optional(),
   estadoGestion: EstadoBajaSchema.nullable().optional(),
   idBajaVencimiento: z.number().nullable().optional(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 export const LotesParaBajaSchema = z.array(LoteParaBajaSchema);
 export type LoteParaBajaType = z.infer<typeof LoteParaBajaSchema>;
@@ -1997,6 +2222,7 @@ export const BajaListItemSchema = z.object({
   montoNotaCredito: z.number(),
   numeroNotaCredito: z.string().nullable().optional(),
   diasRestantes: z.number(),
+  alertaVencimiento: AlertaVencimientoSchema.optional(),
 });
 export const BajaListSchema = z.array(BajaListItemSchema);
 export type BajaListItemType = z.infer<typeof BajaListItemSchema>;

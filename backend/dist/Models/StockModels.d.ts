@@ -1,8 +1,10 @@
 import type { PoolConnection } from 'mariadb';
-/** Condición SQL reutilizable: un lote es vendible solo si está activo y vigente. */
-export declare const CONDICION_LOTE_VENDIBLE = "l.estado = 'activo' AND l.fechaVencimiento > CURDATE()";
+/** Subconsulta SQL: unidades reservadas por bajas pendientes/aprobadas de un lote. */
+export declare const SQL_RESERVA_BAJA_ACTIVA: (aliasLote: string) => string;
+/** Condición SQL reutilizable: lote vendible si está activo, vigente y con stock efectivo. */
+export declare const CONDICION_LOTE_VENDIBLE: string;
 /** UPDATE canónico del snapshot de stock vendible (alias `p` = producto). */
-export declare const SQL_RECALCULAR_STOCK_TOTAL = "\n    UPDATE producto p\n    SET stockTotal = (\n        SELECT COALESCE(SUM(l.stock), 0)\n        FROM lote l\n        WHERE l.idProducto = p.idProducto\n          AND l.estado = 'activo'\n          AND l.fechaVencimiento > CURDATE()\n    )\n    WHERE p.idProducto = ?\n";
+export declare const SQL_RECALCULAR_STOCK_TOTAL: string;
 /** Recalcula el stock vendible de UN producto usando la conexión de la transacción. */
 export declare function recalcularStockTotal(conn: PoolConnection, idProducto: number): Promise<void>;
 /** Recalcula el stock vendible de VARIOS productos (ids únicos y válidos). */

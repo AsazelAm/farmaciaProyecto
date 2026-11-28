@@ -54,44 +54,7 @@ declare const DataReporteVencimientos: {
                 advertencia: number;
             };
         };
-        lotes: {
-            idLote: number;
-            codigo: any;
-            numeroLote: any;
-            stock: number;
-            fechaVencimiento: any;
-            fechaIngreso: any;
-            fechaFabricacion: any;
-            estadoLote: any;
-            estadoLoteLabel: any;
-            precioCompra: number;
-            precioVenta: number;
-            valorEnRiesgo: number;
-            diasRestantes: number;
-            nivel: NivelVencimiento;
-            nivelLabel: string;
-            accion: string;
-            esFEFO: boolean;
-            idLoteFEFO: number;
-            requiereReceta: number;
-            viaAdministracion: any;
-            producto: {
-                idProducto: number;
-                codigoBarra: any;
-                nombreComercial: any;
-                nombreGenerico: any;
-                concentracion: any;
-                presentacion: any;
-                viaAdministracion: any;
-                requiereReceta: number;
-            };
-            idLaboratorio: number;
-            laboratorio: any;
-            idTipoProd: number;
-            tipoProducto: any;
-            idProveedor: number;
-            proveedor: any;
-        }[];
+        lotes: any[];
         resumen: {
             totalLotes: number;
             totalUnidades: any;

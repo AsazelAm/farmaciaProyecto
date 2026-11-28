@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const db_1 = __importDefault(require("../config/db"));
 const ProductoDerivado_1 = require("./ProductoDerivado");
+const VencimientoService_1 = require("../Services/VencimientoService");
 // ─── Utilidad interna ────────────────────────────────────────────────────────
 // El driver de MariaDB devuelve COUNT/SUM como BigInt o string según la columna
 // (DECIMAL viene como string). Normalizamos todo a Number para el frontend.
@@ -278,6 +279,7 @@ const DataDashboard = {
                 LIMIT ?
             `, [dias, limite]);
             return rows.map((l) => ({
+                ...(0, VencimientoService_1.conAlertaVencimiento)(l, { stock: l.stock, estado: 'activo' }),
                 idLote: num(l.idLote),
                 numeroLote: l.numeroLote,
                 codigoLote: l.codigoLote,

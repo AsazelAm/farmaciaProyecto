@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import DataProducto from '../Models/ProductoModels';
 import DataPrincipioActivo from '../Models/PrincipioActivoModels';
-import { uploadImageGlobal } from '../Middleware/SaveImg';
+import { deletePreviousImage, uploadImageGlobal } from '../Middleware/SaveImg';
 import { GetDateToday } from '../lib/Time';
 
 // ── Utilidades de parseo ──────────────────────────────────────────────────────
@@ -157,7 +157,8 @@ export class ProductoControllers {
             // ── Subir imagen si se envió ───────────────────────────────────────
             if (imgFile) {
                 const rutaImg = await uploadImageGlobal(imgFile, String(idProducto), fecha, 'Producto');
-                await DataProducto.UpdateImgProductoM(rutaImg, idProducto);
+                const rutaAnterior = await DataProducto.UpdateImgProductoM(rutaImg, idProducto);
+                await deletePreviousImage(rutaAnterior, rutaImg);
             }
 
             res.status(200).json({
@@ -245,7 +246,8 @@ export class ProductoControllers {
             // ── Actualizar imagen si se envió una nueva ────────────────────────
             if (imgFile) {
                 const rutaImg = await uploadImageGlobal(imgFile, idProducto, fecha, 'Producto');
-                await DataProducto.UpdateImgProductoM(rutaImg, idProducto);
+                const rutaAnterior = await DataProducto.UpdateImgProductoM(rutaImg, idProducto);
+                await deletePreviousImage(rutaAnterior, rutaImg);
             }
 
             res.status(200).json('Producto Actualizado Exitosamente');

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
+import BadgeVencimiento from "../../../../Components/Alertas/BadgeVencimiento";
 import Loading from "../../../../Helpers/Loading";
 import {
   AddBajaApi,
@@ -383,7 +384,13 @@ function CrearBajaModal({ lotes, sucursales, devoluciones, idSucursalActual, nom
                   <div><p style={{ color: MUTED }}>Producto</p><p className="font-bold" style={{ color: C.dark }}>{lote.nombreComercial}</p></div>
                   <div><p style={{ color: MUTED }}>Proveedor</p><p className="font-bold" style={{ color: C.dark }}>{lote.proveedor ?? "—"}</p></div>
                   <div><p style={{ color: MUTED }}>Stock del lote</p><p className="font-bold" style={{ color: C.dark }}>{lote.stock} und.</p></div>
-                  <div><p style={{ color: MUTED }}>Vencimiento</p><div className="mt-1"><DiasBadge dias={lote.diasRestantes} /></div></div>
+                  <div>
+                    <p style={{ color: MUTED }}>Vencimiento</p>
+                    <div className="mt-1 flex flex-col items-start gap-1">
+                      <DiasBadge dias={lote.diasRestantes} />
+                      <BadgeVencimiento alerta={lote.alertaVencimiento} compacto />
+                    </div>
+                  </div>
                 </div>
               )}
               <Field label="Cantidad afectada" hint={lote ? `Máximo ${lote.stock} unidades del lote.` : undefined}>
@@ -671,7 +678,12 @@ function TablaLotes({ lotes, modo, onRegistrar, puedeGestionar }: {
                 <td className="px-4 py-3">{l.proveedor ?? "—"}</td>
                 <td className="px-4 py-3 text-right font-semibold">{l.stock}</td>
                 <td className="px-4 py-3">{formatFecha(l.fechaVencimiento)}</td>
-                <td className="px-4 py-3"><DiasBadge dias={l.diasRestantes} /></td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-col items-start gap-1">
+                    <DiasBadge dias={l.diasRestantes} />
+                    <BadgeVencimiento alerta={l.alertaVencimiento} compacto />
+                  </div>
+                </td>
                 <td className="px-4 py-3"><EstadoLoteBadge estado={l.estadoLote} /></td>
                 {puedeGestionar && (
                   <td className="px-4 py-3 text-right">

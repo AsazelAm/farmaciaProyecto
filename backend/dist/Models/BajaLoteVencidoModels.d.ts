@@ -86,13 +86,15 @@ type Executor = any;
 declare const DataBajaLoteVencido: {
     listarLotesVencidos(filtros?: IFiltrosDeteccion): Promise<any[]>;
     listarProximosAVencer(filtros?: IFiltrosDeteccion): Promise<any[]>;
-    obtenerLoteParaBaja(idLote: number): Promise<ILoteParaBaja | null>;
+    obtenerLoteParaBaja(idLote: number, executor?: Executor, forUpdate?: boolean): Promise<ILoteParaBaja | null>;
     obtenerDevolucionParaBaja(idDevolucionProveedor: number, idLote: number, executor?: Executor): Promise<IDevolucionParaBaja | null>;
     /** Evita abrir dos gestiones simultáneas sobre el mismo lote. */
-    obtenerBajaActivaPorLote(idLote: number): Promise<any>;
+    obtenerBajaActivaPorLote(idLote: number, executor?: Executor, forUpdate?: boolean): Promise<any>;
+    /** Suma de unidades ya reservadas por bajas pendientes/aprobadas del lote. */
+    obtenerReservaActivaPorLote(idLote: number, executor?: Executor, forUpdate?: boolean): Promise<number>;
     obtenerSucursal(idSucursal: number): Promise<any>;
     obtenerAutorizador(idUsuario: number): Promise<IAutorizador | null>;
-    insertar(datos: IRegistrarBajaInput, idUsuario: number, costoUnitario: number, montoPerdidaEstimado: number, fechaDeteccion: string): Promise<number>;
+    insertar(datos: IRegistrarBajaInput, idUsuario: number, costoUnitario: number, montoPerdidaEstimado: number, fechaDeteccion: string | null, executor?: Executor): Promise<number>;
     obtenerPorId(idBajaVencimiento: number): Promise<any>;
     listar(filtros?: IFiltrosBaja): Promise<{
         data: any[];

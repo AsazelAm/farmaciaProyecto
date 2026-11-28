@@ -4,12 +4,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const db_1 = __importDefault(require("../config/db"));
+const VencimientoService_1 = require("../Services/VencimientoService");
 const DataProducto = {
     // ── GET: lista todos los productos activos con sus relaciones N:M ─────────
     async GetProductoM() {
         const conection = await db_1.default.getConnection();
         try {
-            const [products, principios, tipos] = await Promise.all([
+            const [products, principios, tipos, alertasPorProducto] = await Promise.all([
                 conection.query(`
                     SELECT
                         p.idProducto,
@@ -59,7 +60,19 @@ const DataProducto = {
                     WHERE p.estado = 1 AND tp.estado = 1
                     ORDER BY ptp.idProducto ASC, ptp.idTipoProd ASC;
                 `),
+                conection.query(`
+                    SELECT l.idProducto,
+                           MIN(${(0, VencimientoService_1.sqlDiasRestantes)('l')}) AS diasRestantes,
+                           SUM(l.stock) AS stockLotes
+                    FROM lote l
+                    WHERE l.stock > 0
+                    GROUP BY l.idProducto;
+                `),
             ]);
+            const alertaMap = new Map(alertasPorProducto.map((f) => [
+                Number(f.idProducto),
+                (0, VencimientoService_1.buildAlertaVencimiento)(Number(f.diasRestantes)),
+            ]));
             const principiosMap = new Map();
             for (const row of principios) {
                 if (!principiosMap.has(row.idProducto))
@@ -85,6 +98,8 @@ const DataProducto = {
                 const primero = principiosActivos[0];
                 return {
                     ...p,
+                    // Alerta del lote más próximo a vencer con stock (búsqueda del POS).
+                    alertaVencimiento: alertaMap.get(Number(p.idProducto)) ?? (0, VencimientoService_1.buildAlertaVencimiento)(null),
                     // Campos derivados (compatibilidad con la vista actual)
                     nombreGenerico: primero?.nombre ?? "",
                     concentracion: primero?.concentracion ?? null,
@@ -130,11 +145,14 @@ const DataProducto = {
     // ── UPDATE img: actualiza solo la ruta de imagen ──────────────────────────
     async UpdateImgProductoM(ruta, idProducto) {
         const conection = await db_1.default.getConnection();
+        const [anterior] = await conection.query(`
+            SELECT img FROM producto WHERE idProducto = ? LIMIT 1;
+        `, [idProducto]);
         await conection.query(`
             UPDATE producto SET img = ? WHERE idProducto = ?;
         `, [ruta, idProducto]);
         conection.release();
-        return 'Imagen de producto guardada correctamente';
+        return anterior?.img ?? null;
     },
     // ── UPDATE: actualiza los campos propios del producto ────────────────────
     async UpdateProductoM(prod, idProducto) {

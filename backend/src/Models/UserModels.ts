@@ -177,13 +177,16 @@ async UserAllModelsId(idUsuario){
     },
     async UpdateRutaimg(ruta:string, idUsuario:number| string){
             const Conexion= await conectar.getConnection();
+            const [anterior] = await Conexion.query(`
+                SELECT img FROM usuario WHERE idUsuario = ? LIMIT 1;
+            `,[idUsuario]);
             await Conexion.query(`
                 UPDATE usuario SET
                 img = ?
                 WHERE idUsuario = ?
                 `,[ruta,idUsuario]);
             Conexion.release();
-            return "Imagen Guardado correctamente"
+            return anterior?.img ?? null;
         },
     async DeleteUserId(id){
         const Conexion = await conectar.getConnection();

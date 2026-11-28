@@ -15,7 +15,7 @@ interface IProducto {
 declare const DataProducto: {
     GetProductoM(): Promise<any[]>;
     AddProductoM(prod: IProducto): Promise<number>;
-    UpdateImgProductoM(ruta: string, idProducto: number | string): Promise<string>;
+    UpdateImgProductoM(ruta: string, idProducto: number | string): Promise<any>;
     UpdateProductoM(prod: IProducto, idProducto: number | string): Promise<string>;
     DeleteProductoM(idProducto: number | string): Promise<string>;
     VerificarCodigoBarraM(codigoBarra: string): Promise<number>;

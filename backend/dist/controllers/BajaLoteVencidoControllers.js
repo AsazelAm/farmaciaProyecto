@@ -143,7 +143,7 @@ class BajaLoteVencidoControllers {
     // ── PATCH: aprobar ───────────────────────────────────────────────────────
     static AprobarBajaC = async (req, res) => {
         try {
-            const baja = await BajaLoteVencidoService_1.default.aprobar(Number(req.params.idBaja), Number(req.body.idUsuarioAutoriza));
+            const baja = await BajaLoteVencidoService_1.default.aprobar(Number(req.params.idBaja), req.user.idUsuario);
             return res.status(200).json(baja);
         }
         catch (error) {
@@ -153,7 +153,7 @@ class BajaLoteVencidoControllers {
     // ── PATCH: ejecutar (descuenta stock de forma segura) ────────────────────
     static EjecutarBajaC = async (req, res) => {
         try {
-            const baja = await BajaLoteVencidoService_1.default.ejecutar(Number(req.params.idBaja), Number(req.body.idUsuarioAutoriza));
+            const baja = await BajaLoteVencidoService_1.default.ejecutar(Number(req.params.idBaja), req.user.idUsuario);
             return res.status(200).json(baja);
         }
         catch (error) {

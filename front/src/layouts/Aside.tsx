@@ -9,6 +9,7 @@ import rol from "../assets/gestion.png";
 import 'react-toastify/dist/ReactToastify.css';
 import NavItem from "./Admin/NavItem";
 import SubMenu from "./Admin/SubMenu";
+import CampanaAlertasVencimiento from "../Components/Alertas/CampanaAlertasVencimiento";
 
 export default function Aside() {
   const navigate = useNavigate();
@@ -94,6 +95,7 @@ export default function Aside() {
             <SubMenu label="Venta" icon={iconuser}>
               <NavItem to="/Dashboard/Venta" icon={iconuser} label="Venta"/>
               <NavItem to="/Dashboard/NewVenta" icon={iconuser} label="Nueva Venta" />
+              <NavItem to="/Dashboard/Descuentos" icon={iconuser} label="Descuentos" />
             </SubMenu>
 
             <SubMenu label="Devoluciones" icon={iconuser}>
@@ -102,6 +104,7 @@ export default function Aside() {
 
             <SubMenu label="Bajas y mermas" icon={iconuser}>
               <NavItem to="/Dashboard/BajasLotesVencidos" icon={iconuser} label="Bajas de lotes vencidos" />
+              <NavItem to="/Dashboard/AlertasVencimiento" icon={iconuser} label="Alertas de vencimiento" />
             </SubMenu>
 
             <SubMenu label="Reportes" icon={iconuser}>
@@ -142,7 +145,10 @@ export default function Aside() {
 
       {/* Contenedor Principal (Outlet) */}
       <main className="flex-1 min-w-0 h-screen overflow-y-auto bg-[#DEEAFF]">
-        <div className="p-6">
+        <div className="flex justify-end px-6 pt-4">
+          <CampanaAlertasVencimiento />
+        </div>
+        <div className="p-6 pt-3">
            <Outlet />
         </div>
       </main>

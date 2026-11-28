@@ -1,6 +1,6 @@
 import { Request,Response } from "express";
 import DataLabora from "../Models/LaboraModels";
-import { uploadImageGlobal } from "../Middleware/SaveImg";
+import { deletePreviousImage, uploadImageGlobal } from "../Middleware/SaveImg";
 import { GetDateToday } from "../lib/Time";
 
 export class LaboratorioControllers{
@@ -32,7 +32,8 @@ export class LaboratorioControllers{
 
             if(imgFile){
                 const rutaImg =await uploadImageGlobal(imgFile, String(id_laboratorio),fecha,'Laboratorio');
-                await DataLabora.UpdateRutaimg(rutaImg,id_laboratorio);
+                const rutaAnterior = await DataLabora.UpdateRutaimg(rutaImg,id_laboratorio);
+                await deletePreviousImage(rutaAnterior, rutaImg);
             } 
             res.status(200).json({
                 message:'Laboratorio Agregado Exitosamente',
@@ -65,7 +66,8 @@ export class LaboratorioControllers{
             if(ImgFile){
                 const rutaImg = await uploadImageGlobal(ImgFile, idLab, fecha, 'Laboratorio');
                 // 3. ¡Aquí es donde ocurría el error! Ahora recibe un 'string' garantizado
-                await DataLabora.UpdateRutaimg(rutaImg, idLab);
+                const rutaAnterior = await DataLabora.UpdateRutaimg(rutaImg, idLab);
+                await deletePreviousImage(rutaAnterior, rutaImg);
             }
             res.status(200).json("Laboratorio Actualizado Exitosamente");
         } catch(error) {

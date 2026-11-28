@@ -8,6 +8,7 @@ export interface IVentaFiltros {
     pagina?: number;
     porPagina?: number;
 }
+/** `descuento` es el descuento MANUAL de la línea (monto total, no unitario). */
 export interface IDetalleVentaInput {
     idProducto: number;
     idLote?: number;
@@ -22,6 +23,8 @@ export interface IVentaInput {
     descuentoTotal: number;
     subtotal: number;
     total: number;
+    /** Tasa de impuesto declarada por el POS (0.13). El backend recalcula los totales con ella. */
+    tasaImpuesto?: number;
     observaciones?: string;
     detalles: IDetalleVentaInput[];
 }
@@ -44,10 +47,14 @@ declare const DataVenta: {
         disponible: boolean;
         stock: number;
         estado?: undefined;
+        diasRestantes?: undefined;
+        alertaVencimiento?: undefined;
     } | {
         disponible: boolean;
         stock: number;
         estado: any;
+        diasRestantes: any;
+        alertaVencimiento: any;
     }>;
     AlertaFEFO(idProducto: number, idLote: number): Promise<{
         existe: boolean;
@@ -59,6 +66,7 @@ declare const DataVenta: {
         stock?: undefined;
         fechaVencimiento?: undefined;
         diasRestantes?: undefined;
+        alertaVencimiento?: undefined;
         idLoteFEFO?: undefined;
         numeroLoteFEFO?: undefined;
         fechaVencimientoFEFO?: undefined;
@@ -74,6 +82,7 @@ declare const DataVenta: {
         stock: number;
         fechaVencimiento: any;
         diasRestantes: number;
+        alertaVencimiento: import("../Services/VencimientoService").IAlertaVencimiento;
         idLoteFEFO: number;
         numeroLoteFEFO: any;
         fechaVencimientoFEFO: any;
@@ -83,6 +92,21 @@ declare const DataVenta: {
         mensaje: string;
     }>;
     LotesDisponiblesPorProducto(idProducto: number): Promise<any[]>;
+    /**
+     * Bloqueo explícito de lotes vencidos aunque `lote.estado` siga siendo 'activo'.
+     * Se ejecuta ANTES del reparto FEFO y de cualquier descuento.
+     */
+    ValidarLotesVencidos(detalles: {
+        idLote?: number;
+    }[]): Promise<{
+        idLote: number;
+        codigo: any;
+        numeroLote: any;
+        estadoEnBD: any;
+        diasRestantes: any;
+        alertaVencimiento: any;
+        mensaje: string;
+    }>;
     ValidarFEFODetalles(detalles: {
         idLote: number;
         cantidad: number;
@@ -91,7 +115,23 @@ declare const DataVenta: {
         numeroLote: any;
         codigo: any;
         noVendible: boolean;
+        vencido: boolean;
+        diasRestantes: any;
+        alertaVencimiento: any;
         mensaje: string;
+        idLoteFEFO?: undefined;
+        numeroLoteFEFO?: undefined;
+        diasRestantesFEFO?: undefined;
+        stockRestanteFEFO?: undefined;
+        diasDiferencia?: undefined;
+    } | {
+        idLote: number;
+        numeroLote: any;
+        codigo: any;
+        noVendible: boolean;
+        alertaVencimiento: any;
+        mensaje: string;
+        vencido?: undefined;
         diasRestantes?: undefined;
         idLoteFEFO?: undefined;
         numeroLoteFEFO?: undefined;
@@ -110,6 +150,8 @@ declare const DataVenta: {
         diasDiferencia: number;
         mensaje: string;
         noVendible?: undefined;
+        vencido?: undefined;
+        alertaVencimiento?: undefined;
     }>;
     estadisticas(): Promise<{
         porEstado: {

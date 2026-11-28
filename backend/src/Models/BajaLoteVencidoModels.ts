@@ -1,5 +1,6 @@
 import conectar from '../config/db';
 import { sqlNombreGenerico } from './ProductoDerivado';
+import { conAlertaVencimiento } from '../Services/VencimientoService';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // REPOSITORIO (capa de consultas SQL) · mermalote
@@ -198,7 +199,7 @@ const SELECT_BAJA = `
 
 function normalizarDeteccion(row: any) {
     return {
-        ...row,
+        ...conAlertaVencimiento(row, { stock: row.stock, estado: row.estado }),
         stock: num(row.stock),
         precioCompra: num(row.precioCompra),
         stockTotal: num(row.stockTotal),
@@ -209,7 +210,7 @@ function normalizarDeteccion(row: any) {
 
 function normalizarBaja(row: any) {
     return {
-        ...row,
+        ...conAlertaVencimiento(row, { stock: row.stockActual, estado: row.estadoLote }),
         cantidadAfectada: num(row.cantidadAfectada),
         costoUnitario: num(row.costoUnitario),
         montoPerdida: num(row.montoPerdida),

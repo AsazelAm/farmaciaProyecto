@@ -14,6 +14,7 @@ class LoteControllers {
                 idProducto: req.query.idProducto ? Number(req.query.idProducto) : undefined,
                 idProveedor: req.query.idProveedor ? Number(req.query.idProveedor) : undefined,
                 soloProximosVencer: req.query.soloProximosVencer === 'true',
+                nivelAlerta: req.query.nivelAlerta,
                 busqueda: req.query.busqueda,
                 pagina: req.query.pagina ? Number(req.query.pagina) : 1,
                 porPagina: req.query.porPagina ? Number(req.query.porPagina) : 10,

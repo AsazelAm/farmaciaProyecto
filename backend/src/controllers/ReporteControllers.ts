@@ -2363,6 +2363,7 @@ export class ReporteControllers {
                 idTipoProducto: req.query.idTipoProducto ?? null,
                 busqueda: req.query.busqueda ?? null,
                 soloConStock: req.query.soloConStock !== 'false',
+                nivelAlerta: req.query.nivelAlerta ?? undefined,
             };
             const datos = await DataInventario.getDatos(filtros as any);
             res.status(200).json(datos);

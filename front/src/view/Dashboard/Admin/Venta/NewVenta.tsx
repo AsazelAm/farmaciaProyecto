@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import {
+  BadgePercent,
   ChevronDown,
   Minus,
   Package,
@@ -37,9 +38,12 @@ import {
   ClienteArray,
   ProductoArray,
   sucursalArray,
+  type AlertaFEFOType,
+  type AlertaVencimientoType,
   type CreateVentaType,
   type LoteDisponibleType,
 } from "../../../../types";
+import BadgeVencimiento from "../../../../Components/Alertas/BadgeVencimiento";
 import Recibo, { type IDatosCobro } from "./Recibo";
 
 // ── Tipos derivados de los schemas de Zod que ya tienes en types/index.ts ──
@@ -61,7 +65,32 @@ interface ICarritoItem {
   requiereReceta: number; // 0 | 1, tal cual viene del backend
   precioUnitario: number;
   cantidad: number;
-  descuento: number; // monto en $, no porcentaje
+  descuento: number; // monto en Bs de TODA la línea (no unitario)
+  descuentoAutomatico: boolean; // viene de una campaña vigente del lote
+}
+
+/** Un lote solo entra al reparto si la alerta del backend lo permite. */
+function esLoteVendible(lote: LoteDisponibleType): boolean {
+  if (lote.alertaVencimiento) return lote.alertaVencimiento.puedeVenderse;
+  // Compatibilidad si algún endpoint antiguo aún no adjunta la alerta.
+  return lote.stock > 0 && (lote.diasRestantes ?? 1) >= 0;
+}
+
+/**
+ * Descuento automático de una línea según los lotes que el backend va a
+ * despachar (FEFO). Reproduce el cálculo del servidor: descuentoUnitario * unidades.
+ */
+function descuentoAutomaticoDe(lotes: LoteDisponibleType[], cantidad: number): number {
+  let restante = cantidad;
+  let descuento = 0;
+  for (const lote of lotes) {
+    if (restante <= 0) break;
+    if (!esLoteVendible(lote)) continue;
+    const unidades = Math.min(lote.stock, restante);
+    if (lote.descuentoVigente) descuento += unidades * (lote.descuentoUnitario ?? 0);
+    restante -= unidades;
+  }
+  return Number(descuento.toFixed(2));
 }
 
 // ── Reparto FEFO de una cantidad entre los lotes de un producto ─────────────
@@ -80,6 +109,7 @@ function repartirFEFO(lotes: LoteDisponibleType[], cantidad: number): IRepartoLo
   let restante = cantidad;
   for (const lote of lotes) {
     if (restante <= 0) break;
+    if (!esLoteVendible(lote)) continue;
     const unidades = Math.min(lote.stock, restante);
     if (unidades > 0) {
       reparto.push({ idLote: lote.idLote, numeroLote: lote.numeroLote, unidades });
@@ -195,6 +225,30 @@ export default function NewVenta() {
     return mapa;
   }, [productos, lotesQueries]);
 
+  const lotesVendiblesDe = (idProducto: number): LoteDisponibleType[] =>
+    (lotesPorProducto[idProducto] ?? []).filter(esLoteVendible);
+
+  // Los lotes llegan en paralelo y las campañas pueden cambiar mientras el
+  // carrito está abierto. Recalculamos los descuentos automáticos para que el
+  // total mostrado coincida con lo que el backend cobrará al confirmar.
+  useEffect(() => {
+    setCarrito((prev) => {
+      let huboCambio = false;
+      const siguiente = prev.map((item) => {
+        if (!item.descuentoAutomatico) return item;
+        const descuento = descuentoAutomaticoDe(
+          lotesPorProducto[item.idProducto] ?? [],
+          item.cantidad
+        );
+        if (descuento === item.descuento && item.descuento > 0) return item;
+        huboCambio = true;
+        return { ...item, descuento, descuentoAutomatico: descuento > 0 };
+      });
+      // Devolver `prev` evita re-renders cuando no hay nada que actualizar.
+      return huboCambio ? siguiente : prev;
+    });
+  }, [lotesPorProducto]);
+
   // ── Cliente actualmente seleccionado (para mostrar su nombre en el input) ──
   const clienteSeleccionado = useMemo(
     () =>
@@ -260,10 +314,10 @@ export default function NewVenta() {
 
   // ── Acciones sobre el carrito ───────────────────────────────────────────
 
-  // Stock total de un producto = suma del stock de TODOS sus lotes activos.
-  // Es el límite real de unidades que se pueden vender de ese producto.
+  // Stock total de un producto = suma del stock de sus lotes vendibles.
+  // Los lotes vencidos quedan fuera: el backend los rechazaría al confirmar.
   function stockTotalDe(idProducto: number) {
-    return (lotesPorProducto[idProducto] ?? []).reduce((acc, l) => acc + l.stock, 0);
+    return lotesVendiblesDe(idProducto).reduce((acc, l) => acc + l.stock, 0);
   }
 
   // "Despachar": agrega el producto al carrito con 1 unidad. Hay UNA sola
@@ -279,17 +333,32 @@ export default function NewVenta() {
       const existente = prev.find((item) => item.idProducto === producto.idProducto);
 
       // Si el producto ya está en el carrito sumamos 1 unidad, respetando el
-      // stock TOTAL (todos los lotes), no el de un lote individual.
+      // stock vendible TOTAL, no el de un lote individual.
       if (existente) {
         if (existente.cantidad >= stockTotal) {
           toast.warning("No hay más stock disponible de este producto");
           return prev;
         }
+        const cantidad = existente.cantidad + 1;
+        const lotes = lotesVendiblesDe(producto.idProducto);
         return prev.map((item) =>
-          item === existente ? { ...item, cantidad: item.cantidad + 1 } : item
+          item === existente
+            ? {
+                ...item,
+                cantidad,
+                descuento: item.descuentoAutomatico
+                  ? descuentoAutomaticoDe(lotes, cantidad)
+                  : Math.min(item.descuento, cantidad * item.precioUnitario),
+              }
+            : item
         );
       }
 
+      const lotes = lotesVendiblesDe(producto.idProducto);
+      const descuento = descuentoAutomaticoDe(lotes, 1);
+      if (descuento > 0) {
+        toast.info(`Descuento vigente aplicado automáticamente.`);
+      }
       const nuevoItem: ICarritoItem = {
         idProducto: producto.idProducto,
         nombreGenerico: producto.nombreGenerico,
@@ -299,7 +368,8 @@ export default function NewVenta() {
         requiereReceta: producto.requiereReceta,
         precioUnitario: producto.precio,
         cantidad: 1,
-        descuento: 0,
+        descuento,
+        descuentoAutomatico: descuento > 0,
       };
       return [...prev, nuevoItem];
     });
@@ -312,7 +382,10 @@ export default function NewVenta() {
       prev.map((item) => {
         if (item.idProducto !== idProducto) return item;
         const nuevaCantidad = Math.min(Math.max(item.cantidad + delta, 1), stockMax);
-        return { ...item, cantidad: nuevaCantidad };
+        const descuento = item.descuentoAutomatico
+          ? descuentoAutomaticoDe(lotesVendiblesDe(idProducto), nuevaCantidad)
+          : Math.min(item.descuento, nuevaCantidad * item.precioUnitario);
+        return { ...item, cantidad: nuevaCantidad, descuento };
       })
     );
   }
@@ -322,7 +395,7 @@ export default function NewVenta() {
   function cambiarDescuento(idProducto: number, valor: number) {
     setCarrito((prev) =>
       prev.map((item) => {
-        if (item.idProducto !== idProducto) return item;
+        if (item.idProducto !== idProducto || item.descuentoAutomatico) return item;
         const maximoDescuento = item.cantidad * item.precioUnitario;
         const descuento = Math.min(Math.max(valor, 0), maximoDescuento);
         return { ...item, descuento };
@@ -370,10 +443,11 @@ export default function NewVenta() {
       if (!idSucursalSeleccionada) {
         throw new Error("Selecciona un punto de venta antes de continuar");
       }
-      // Seguridad: cada producto del carrito debe tener al menos un lote con stock.
-      const sinLotes = carrito.find((i) => (lotesPorProducto[i.idProducto] ?? []).length === 0);
+      // Seguridad: cada producto del carrito debe tener al menos un lote vendible
+      // (stock > 0 y alertaVencimiento.puedeVenderse = true).
+      const sinLotes = carrito.find((i) => lotesVendiblesDe(i.idProducto).length === 0);
       if (sinLotes) {
-        throw new Error(`No hay stock disponible de ${sinLotes.nombreGenerico}`);
+        throw new Error(`No hay lotes vendibles de ${sinLotes.nombreGenerico}`);
       }
 
       // Reparto FEFO que se va a descontar de cada producto. Lo devolvemos al
@@ -381,7 +455,7 @@ export default function NewVenta() {
       const reparto = Object.fromEntries(
         carrito.map((item) => [
           item.idProducto,
-          repartirFEFO(lotesPorProducto[item.idProducto] ?? [], item.cantidad),
+          repartirFEFO(lotesVendiblesDe(item.idProducto), item.cantidad),
         ])
       ) as Record<number, IRepartoLote[]>;
 
@@ -393,12 +467,15 @@ export default function NewVenta() {
         subtotal: subtotalBruto,
         descuentoTotal: descuentosAplicados,
         total,
+        // El backend recalcula subtotal/descuento/total con los lotes reales
+        // despachados y usa esta tasa para el IVA sobre la base descontada.
+        tasaImpuesto: IVA,
         observaciones: datosCobro.observaciones,
         // idLote = el lote que vence primero (FEFO). El backend reparte la
         // cantidad entre este lote y los siguientes si no alcanza.
         detalles: carrito.map((item) => ({
           idProducto: item.idProducto,
-          idLote: lotesPorProducto[item.idProducto][0].idLote,
+          idLote: lotesVendiblesDe(item.idProducto)[0].idLote,
           cantidad: item.cantidad,
           precioUnitario: item.precioUnitario,
           descuento: item.descuento,
@@ -469,8 +546,24 @@ export default function NewVenta() {
       reiniciarPOS();
       setModalReciboAbierto(false);
     },
-    onError: (error: any) => {
-      toast.error(error?.message || "Error al registrar la venta");
+    onError: (error: unknown) => {
+      const err = error as Error & {
+        alertaVencimiento?: AlertaVencimientoType;
+        alertaFEFO?: AlertaFEFOType;
+      };
+      const alerta = err.alertaVencimiento ?? err.alertaFEFO?.alertaVencimiento;
+      if (alerta) {
+        const dias =
+          alerta.diasRestantes === null ? "" : ` (${Math.abs(alerta.diasRestantes)}d)`.trim();
+        toast.error(`${err.message} · ${alerta.etiqueta}${dias}. ${alerta.advertencia}`);
+        queryClient.invalidateQueries({ queryKey: ["lotesDisponibles"] });
+        return;
+      }
+      if (err.alertaFEFO && !err.alertaFEFO.cumpleFEFO) {
+        toast.error(err.alertaFEFO.mensaje || err.message || "El lote elegido no cumple FEFO");
+        return;
+      }
+      toast.error(err?.message || "Error al registrar la venta");
     },
   });
 
@@ -587,10 +680,11 @@ export default function NewVenta() {
           ) : (
             <div className="grid max-h-[65vh] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
               {productosFiltrados.map((producto) => {
-                const lotes = lotesPorProducto[producto.idProducto] ?? [];
+                const lotes = lotesVendiblesDe(producto.idProducto);
                 const sinReceta = producto.requiereReceta === 0;
                 const sinStock = lotes.length === 0;
                 const stockTotal = lotes.reduce((acc, l) => acc + l.stock, 0);
+                const idLoteFEFO = lotes[0]?.idLote;
 
                 return (
                   <article
@@ -652,15 +746,15 @@ export default function NewVenta() {
                         </p>
                       ) : (
                         <ul className="space-y-1">
-                          {lotes.map((l, idx) => (
+                          {lotes.map((l) => (
                             <li
                               key={l.idLote}
-                              className="flex items-center justify-between text-xs text-gray-600"
+                              className="flex flex-wrap items-center justify-between gap-1 text-xs text-gray-600"
                             >
                               <span className="flex items-center gap-1.5">
                                 Lote: {l.numeroLote}
-                                {/* El primer lote es el FEFO (vence primero) */}
-                                {idx === 0 && (
+                                {/* El primer lote vendible es el FEFO (vence primero) */}
+                                {l.idLote === idLoteFEFO && (
                                   <span
                                     className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
                                     style={{ background: C.light, color: C.medium }}
@@ -668,6 +762,11 @@ export default function NewVenta() {
                                     Vence primero
                                   </span>
                                 )}
+                                <BadgeVencimiento
+                                  alerta={l.alertaVencimiento}
+                                  diasRestantes={l.diasRestantes}
+                                  compacto
+                                />
                               </span>
                               <span className="font-semibold" style={{ color: C.text }}>
                                 {l.stock} u.
@@ -679,7 +778,13 @@ export default function NewVenta() {
                     </div>
 
                     {/* Precio + botón */}
-                    <div className="mt-auto flex items-center justify-between">
+                    <div className="mt-auto">
+                      {lotes.some((l) => l.descuentoVigente) && (
+                        <div className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          <BadgePercent className="h-3 w-3" /> Descuento vigente aplicado
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
                       <span className="text-lg font-bold" style={{ color: C.dark }}>
                         Bs {producto.precio.toFixed(2)}
                       </span>
@@ -692,6 +797,7 @@ export default function NewVenta() {
                       >
                         <Plus className="h-3.5 w-3.5" /> Despachar
                       </button>
+                      </div>
                     </div>
                   </article>
                 );
@@ -921,16 +1027,27 @@ export default function NewVenta() {
                         style={{ borderColor: C.light }}
                       >
                         <div>
-                          <span className="mb-1 block text-gray-500">Descuento (Bs)</span>
+                          <span className="mb-1 flex items-center gap-1 text-gray-500">
+                            Descuento (Bs)
+                            {item.descuentoAutomatico && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                <BadgePercent className="h-2.5 w-2.5" /> Automático
+                              </span>
+                            )}
+                          </span>
                           <input
                             type="number"
                             min={0}
                             step="0.01"
                             value={item.descuento}
+                            disabled={item.descuentoAutomatico}
+                            title={item.descuentoAutomatico
+                              ? "Descuento aplicado desde una campaña vigente del lote: se recalcula con la cantidad."
+                              : "Descuento manual sobre esta línea"}
                             onChange={(e) =>
                               cambiarDescuento(item.idProducto, Number(e.target.value))
                             }
-                            className={`${inputBase} w-20 px-2 py-1 text-xs`}
+                            className={`${inputBase} w-20 px-2 py-1 text-xs disabled:bg-emerald-50 disabled:text-emerald-700`}
                             style={{ borderColor: C.border, color: C.text }}
                           />
                         </div>

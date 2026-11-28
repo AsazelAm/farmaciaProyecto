@@ -1,5 +1,11 @@
 import conectar from '../config/db';
 import { sqlNombreGenerico } from './ProductoDerivado';
+import {
+    conAlertaVencimiento,
+    sqlDiasRestantes,
+    sqlNivelVencimiento,
+    type NivelAlertaVencimiento,
+} from '../Services/VencimientoService';
 
 // ─── Interfaces ────────────────────────────────────────────────────────────
 export interface ILoteFiltros {
@@ -7,6 +13,7 @@ export interface ILoteFiltros {
     idProducto?: number;
     idProveedor?: number;
     soloProximosVencer?: boolean; // <= 30 días
+    nivelAlerta?: NivelAlertaVencimiento; // clasificación centralizada de vencimiento
     busqueda?: string; // busca por codigo, numeroLote o nombre de producto
     pagina?: number;
     porPagina?: number;
@@ -39,7 +46,11 @@ const DataLote = {
             queryParams.push(filtros.idProveedor);
         }
         if (filtros.soloProximosVencer) {
-            queryBase += ` AND l.fechaVencimiento <= DATE_ADD(NOW(), INTERVAL 30 DAY) AND l.estado = 'activo'`;
+            queryBase += ` AND l.fechaVencimiento BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND l.estado = 'activo'`;
+        }
+        if (filtros.nivelAlerta) {
+            queryBase += ` AND ${sqlNivelVencimiento('l')} = ?`;
+            queryParams.push(filtros.nivelAlerta);
         }
         if (filtros.busqueda) {
             queryBase += ` AND (l.codigo LIKE ? OR l.numeroLote LIKE ? OR ${sqlNombreGenerico('pr')} LIKE ? OR pr.nombreComercial LIKE ?)`;
@@ -63,7 +74,7 @@ const DataLote = {
                 l.estado, l.idProducto, l.idProveedor,
                 ${sqlNombreGenerico('pr')} AS nombreGenerico, pr.nombreComercial, pr.codigoBarra,
                 pv.nombre AS proveedor,
-                DATEDIFF(l.fechaVencimiento, NOW()) AS diasParaVencer
+                ${sqlDiasRestantes('l')} AS diasRestantes
             ${queryBase}
             ORDER BY l.fechaCreacion DESC, l.idLote DESC
             LIMIT ? OFFSET ?
@@ -74,8 +85,9 @@ const DataLote = {
         conection.release();
 
         const dataNormalizada = (data as any[]).map((row: any) => ({
-            ...row,
-            diasParaVencer: Number(row.diasParaVencer ?? 0),
+            ...conAlertaVencimiento(row, { stock: row.stock, estado: row.estado }),
+            // Compatibilidad: el front histórico lee diasParaVencer.
+            diasParaVencer: Number(row.diasRestantes ?? 0),
         }));
 
         return { data: dataNormalizada, total };
@@ -90,7 +102,7 @@ const DataLote = {
                 l.*,
                 ${sqlNombreGenerico('pr')} AS nombreGenerico, pr.nombreComercial, pr.codigoBarra,
                 pv.nombre AS proveedor,
-                DATEDIFF(l.fechaVencimiento, NOW()) AS diasParaVencer
+                ${sqlDiasRestantes('l')} AS diasRestantes
             FROM lote l
             INNER JOIN producto  pr ON pr.idProducto  = l.idProducto
             INNER JOIN proveedor pv ON pv.idProveedor = l.idProveedor
@@ -99,7 +111,11 @@ const DataLote = {
 
         conection.release();
         if (result.length === 0) return null;
-        return { ...result[0], diasParaVencer: Number(result[0].diasParaVencer ?? 0) };
+        const fila = result[0] as any;
+        return {
+            ...conAlertaVencimiento(fila, { stock: fila.stock, estado: fila.estado }),
+            diasParaVencer: Number(fila.diasRestantes ?? 0),
+        };
     },
 };
 
