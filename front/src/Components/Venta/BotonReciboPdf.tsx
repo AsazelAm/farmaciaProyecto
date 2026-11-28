@@ -29,8 +29,13 @@ export default function BotonReciboPdf({
     try {
       await DescargarReciboPdfApi(idVenta);
       toast.success("Recibo PDF descargado");
-    } catch (error: any) {
-      toast.error(error?.message || "No se pudo generar el recibo PDF");
+    } catch (error) {
+      const candidato = error instanceof Error
+        ? error.message
+        : error && typeof error === 'object' && 'message' in error
+          ? error.message
+          : undefined;
+      toast.error(candidato ? String(candidato) : "No se pudo generar el recibo PDF");
     } finally {
       setDescargando(false);
     }

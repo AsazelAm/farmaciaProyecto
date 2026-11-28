@@ -161,7 +161,7 @@ export default function Venta() {
   }, []);
 
   // Filtros y Derivaciones
-  const listaVentas = ventasResponse?.data ?? [];
+  const listaVentas = useMemo<VentaType[]>(() => ventasResponse?.data ?? [], [ventasResponse?.data]);
 
   const ventasFiltradas = useMemo<VentaType[]>(() => {
     const query = search.trim().toLowerCase();
@@ -194,7 +194,7 @@ export default function Venta() {
     let noAnuladas = 0;
     let porConfirmar = 0;
 
-    for (const s of stats.porEstado as any[]) {
+    for (const s of stats.porEstado) {
       const cantidad = Number(s.cantidad ?? 0);
       const monto = Number(s.monto ?? 0);
       totalRegistros += cantidad;

@@ -69,23 +69,22 @@ export const COLOR_ALERTA_VENCIMIENTO: Record<
   normal: { bg: "#F3F4F6", text: "#4B5563", border: "#E5E7EB", dot: "#9CA3AF" },
 };
 
-const GetUsuarioSchema= z.object({
-    idUsuario: z.number(),
-  ci: z.string(),
-  nombre: z.string(),
-  nameRol:z.string(),
-  apellido: z.string(),
-  img: z.string().nullable(),
-  passwd: z.string(),
-  passwd_Confirmation: z.string(),
-  telefono: z.string().nullable(),
-  email: z.string(),
-  ultimoAcceso: z.string().nullable(),
-  idTipoUs: z.number(),
-  idSucursal: z.number(),
-  nombreSucursal: z.string().optional(),
-});
-type Admins = z.infer<typeof GetUsuarioSchema>
+type Admins = {
+  idUsuario: number;
+  ci: string;
+  nombre: string;
+  nameRol: string;
+  apellido: string;
+  img: string | null;
+  passwd: string;
+  passwd_Confirmation: string;
+  telefono: string | null;
+  email: string;
+  ultimoAcceso: string | null;
+  idTipoUs: number;
+  idSucursal: number;
+  nombreSucursal?: string;
+};
 export type CreateAdmins = Pick<Admins,'ci'|'nombre'|'apellido'|'img'|'passwd'|'passwd_Confirmation'|'telefono'|'email'|'idTipoUs'|'idSucursal'>
 export type deleteuser = Pick<Admins,'idUsuario'>
 export type updateuser = Pick<
@@ -102,23 +101,17 @@ export const GetAuthUsers = z.object({
 
 export const GetAuthUserSchema = z.array(GetAuthUsers);
 
-const GetUserShcemass = z.object({
-  idUsuario: z.number(),
-  nombre: z.string(),
-  idTipoUs: z.number(),
-  nameRol: z.string(),
-  ci: z.string().nullable(),
-  F_inicio: z
-    .string()
-    .refine((date) => !isNaN(Date.parse(date)), { message: "Fecha invÃ¡lida" })
-    .transform((date) => date.split("T")[0])
-    .nullable(),
-  email: z.string().nullable(),
-  estado: z.number().nullable(),
-  passwd: z.string(),
-});
-
-type Users = z.infer<typeof GetUserShcemass>;
+type Users = {
+  idUsuario: number;
+  nombre: string;
+  idTipoUs: number;
+  nameRol: string;
+  ci: string | null;
+  F_inicio: string | null;
+  email: string | null;
+  estado: number | null;
+  passwd: string;
+};
 
 export type UpdateEstado = Pick<Users, "idUsuario" | "estado">;
 export type AuthUser = Pick<Users, "email" | "passwd">;
@@ -131,11 +124,10 @@ export const tipo_usArray = z.object({
 });
 export const TipoUsShcemas = z.array(tipo_usArray);
 
-const GetTipo_usShcemass = z.object({
-  idTipoUs: z.number(),
-  nameRol: z.string(),
-});
-type Tipo_usType = z.infer<typeof GetTipo_usShcemass>;
+type Tipo_usType = {
+  idTipoUs: number;
+  nameRol: string;
+};
 export type CreateTipo_us = Pick<Tipo_usType, "nameRol">;
 export type UpdateTipo_us = Pick<Tipo_usType, "nameRol" | "idTipoUs">;
 export type DeleteTipo_us = Pick<Tipo_usType, "idTipoUs">;
@@ -147,11 +139,10 @@ export const sucursalArray = z.object({
 });
 export const SucursalShcemas = z.array(sucursalArray);
 
-const GetSucursalShcemass = z.object({
-  idSucursal: z.number(),
-  nombre: z.string(),
-});
-type SucurType = z.infer<typeof GetSucursalShcemass>;
+type SucurType = {
+  idSucursal: number;
+  nombre: string;
+};
 export type CreateSucursal = Pick<SucurType, "nombre">;
 export type UpdateSucursal = Pick<SucurType, "nombre" | "idSucursal">;
 export type DeleteSucursal = Pick<SucurType, "idSucursal">;
@@ -165,14 +156,13 @@ export const laboraArray = z.object({
 });
 export const LaboraShcemas = z.array(laboraArray);
 
-const GetLaboraShcemass = z.object({
-  idLaboratorio: z.number(),
-  nombre: z.string(),
-  estado: z.string(),
-  img: z.string().nullable(),
-  fechaCreacion: z.string(),
-});
-type LaboraType = z.infer<typeof GetLaboraShcemass>;
+type LaboraType = {
+  idLaboratorio: number;
+  nombre: string;
+  estado: string;
+  img: string | null;
+  fechaCreacion: string;
+};
 export type CreateLab = Pick<LaboraType,'nombre'> & { img: FileList | null };
 export type UpdateLabo = Pick<LaboraType, "nombre" | "img" | "idLaboratorio"|"fechaCreacion">;
 export type DeletLabora = Pick<LaboraType, "idLaboratorio">;
@@ -185,13 +175,12 @@ export const tipoProdArray = z.object({
 });
 export const TipoProdShcemas = z.array(tipoProdArray);
 
-const GetTipoProdShcemass = z.object({
-  idTipoProd: z.number(),
-  nombre: z.string(),
-  estado: z.string(),
-  fechaCreacion: z.string(),
-});
-type TipoProdType = z.infer<typeof GetTipoProdShcemass>;
+type TipoProdType = {
+  idTipoProd: number;
+  nombre: string;
+  estado: string;
+  fechaCreacion: string;
+};
 export type CreateTipoProd = Pick<TipoProdType, "nombre">;
 export type UpdateTipoProd = Pick<TipoProdType, "nombre" | "idTipoProd"|'fechaCreacion'>;
 export type DeleteTipoProd = Pick<TipoProdType, "idTipoProd">;
@@ -204,12 +193,11 @@ export const presentacionArray = z.object({
 });
 export const PresentaShcemas = z.array(presentacionArray);
 
-const GetPresentaShcemass = z.object({
-  idPresentacion: z.number(),
-  nombre: z.string(),
-  fechaCreacion: z.string(),
-});
-type PresentaType = z.infer<typeof GetPresentaShcemass>;
+type PresentaType = {
+  idPresentacion: number;
+  nombre: string;
+  fechaCreacion: string;
+};
 export type CreatePresenta = Pick<PresentaType, "nombre">;
 export type UpdatePresenta = Pick<PresentaType, "nombre" | "idPresentacion"|"fechaCreacion">;
 export type DeletePresenta = Pick<PresentaType, "idPresentacion">;
@@ -235,16 +223,15 @@ export const ClienteArray = z.object({
 });
 export const ClienteShcemas = z.array(ClienteArray);
 
-const GetClienteShcemass = z.object({
-  idCliente: z.number().nullable(),
-  ci: z.string().nullable(),
-  nombre: z.string(),
-  apellido: z.string().nullable(),
-  telefono: z.string().nullable(),
-  email: z.string().nullable(),
-  fechaCreacion: z.string(),
-});
-type ClienteType = z.infer<typeof GetClienteShcemass>;
+type ClienteType = {
+  idCliente: number | null;
+  ci: string | null;
+  nombre: string;
+  apellido: string | null;
+  telefono: string | null;
+  email: string | null;
+  fechaCreacion: string;
+};
 export type CreateCliente = Pick<
   ClienteType,
   "ci" | "nombre" | "apellido" | "telefono" | "email"
@@ -268,17 +255,16 @@ export const ProveedorArray = z.object({
 });
 export const ProveedorShcemas = z.array(ProveedorArray);
 
-const GetProveedorShcemass = z.object({
-  idProveedor: z.number(),
-  codigo: z.string(),
-  nombre: z.string(),
-  telefono: z.string().nullable(),
-  email: z.string().nullable(),
-  direccion: z.string().nullable(),
-  contactoPrincipal: z.string().nullable(),
-  fechaCreacion: z.string(),
-});
-type ProveedorType = z.infer<typeof GetProveedorShcemass>;
+type ProveedorType = {
+  idProveedor: number;
+  codigo: string;
+  nombre: string;
+  telefono: string | null;
+  email: string | null;
+  direccion: string | null;
+  contactoPrincipal: string | null;
+  fechaCreacion: string;
+};
 export type CreateProveedor = Pick<
   ProveedorType,
   | "codigo"
@@ -518,8 +504,15 @@ export const CompraFiltrosSchema = z.object({
 export type ICompraFiltros = z.infer<typeof CompraFiltrosSchema>;
 
 // 5. Schema para EstadÃ­sticas del Dashboard
+export const EstadoConteoSchema = z.object({
+  estado: z.string(),
+  cantidad: z.union([z.number(), z.string()]).transform(Number),
+  monto: z.union([z.number(), z.string()]).transform(Number),
+});
+export type EstadoConteoType = z.infer<typeof EstadoConteoSchema>;
+
 export const CompraEstadisticasSchema = z.object({
-  porEstado: z.array(z.any()), // array de {estado, cantidad, monto}
+  porEstado: z.array(EstadoConteoSchema),
   totalMes: z.number(),
   totalMesAnterior: z.number(),
   porProveedor: z.array(z.any()), // array de {nombre, cantidad, monto}
@@ -700,7 +693,7 @@ export type IVentaFiltros = z.infer<typeof VentaFiltrosSchema>;
 
 // 8. Schema para EstadÃ­sticas del Dashboard
 export const VentaEstadisticasSchema = z.object({
-  porEstado: z.array(z.any()), // array de {estado, cantidad, monto}
+  porEstado: z.array(EstadoConteoSchema),
   totalMes: z.number(),
   totalMesAnterior: z.number(),
   porSucursal: z.array(z.any()), // array de {nombre, cantidad, monto}

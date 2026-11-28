@@ -73,7 +73,7 @@ export default function Descuentos() {
     staleTime: 1000 * 20,
   });
 
-  const lotes = data?.data ?? [];
+  const lotes = useMemo(() => data?.data ?? [], [data?.data]);
   const total = data?.total ?? 0;
   const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const lotesHabilitados = useMemo(

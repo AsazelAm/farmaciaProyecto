@@ -22,6 +22,12 @@ type ExtendedAuthUser = AuthUser & {
   token?: string;
 };
 
+const rutasPorRol: Record<string, string> = {
+  Admin: "/Dashboard",
+  VendedorFarmaceutico: "/DashboardVendedorFarmaceutico",
+  EncargadoInventario: "/DashboardEncargadoInventario",
+};
+
 export default function Logins() {
   const navigate = useNavigate();
 
@@ -35,12 +41,6 @@ export default function Logins() {
     handleSubmit,
     formState: { errors },
   } = useForm({ defaultValues: initialValues });
-
-  const rutasPorRol: Record<string, string> = {
-    Admin: "/Dashboard",
-    VendedorFarmaceutico: "/DashboardVendedorFarmaceutico",
-    EncargadoInventario: "/DashboardEncargadoInventario",
-  };
 
   const { mutate } = useMutation({
     mutationFn: Login,

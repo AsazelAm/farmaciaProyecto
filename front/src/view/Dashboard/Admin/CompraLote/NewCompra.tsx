@@ -160,9 +160,15 @@ function SectionHeader({
 }
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
+type ProductoInfo = {
+  idProducto: number;
+  nombreGenerico: string;
+  nombreComercial: string | null;
+};
+
 type LoteRow = ILoteInput & {
   _id: number;
-  productoInfo: any; //
+  productoInfo: ProductoInfo | null;
 };
 
 const INITIAL_FORM_STATE = {
@@ -254,7 +260,7 @@ export default function NewCompra({ onBack }: { onBack?: () => void }) {
 
   // ── Lógica de Lotes ───────────────────────────────────────────────────────
   const handleLoteConfirmado = (lote: ILoteInput) => {
-    const productoInfo = productos.find((p: any) => p.idProducto === lote.idProducto) || null;
+    const productoInfo = productos.find((p) => p.idProducto === lote.idProducto) || null;
 
     setLotes((prev) => [
       ...prev,
@@ -283,7 +289,16 @@ export default function NewCompra({ onBack }: { onBack?: () => void }) {
       impuesto:      parseFloat(formData.impuesto) || 0,
       subtotal,
       total,
-      lotes: lotes.map(({ _id, productoInfo, ...rest }) => rest), //
+      lotes: lotes.map((lote): ILoteInput => ({
+        idProducto: lote.idProducto,
+        codigo: lote.codigo,
+        numeroLote: lote.numeroLote,
+        stock: lote.stock,
+        precioCompra: lote.precioCompra,
+        descuento: lote.descuento,
+        fechaVencimiento: lote.fechaVencimiento,
+        fechaFabricacion: lote.fechaFabricacion,
+      })),
     };
 
     crearCompra(payload);
@@ -366,7 +381,7 @@ export default function NewCompra({ onBack }: { onBack?: () => void }) {
                     onChange={(v) => handleInputChange("idProveedor", v)}
                   >
                     <option value="">Seleccione el proveedor...</option>
-                    {proveedores.map((p: any) => (
+                    {proveedores.map((p) => (
                       <option key={p.idProveedor} value={p.idProveedor}>{p.nombre}</option>
                     ))}
                   </SelectField>
@@ -392,7 +407,7 @@ export default function NewCompra({ onBack }: { onBack?: () => void }) {
                       onChange={(v) => handleInputChange("idSucursal", v)}
                     >
                       <option value="">Seleccione...</option>
-                      {sucursales.map((s: any) => (
+                      {sucursales.map((s) => (
                         <option key={s.idSucursal} value={s.idSucursal}>{s.nombre}</option>
                       ))}
                     </SelectField>

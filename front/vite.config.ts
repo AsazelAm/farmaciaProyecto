@@ -7,4 +7,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // El bundle principal ronda 1.2 MB; se eleva el umbral para que el build
+    // quede limpio sin alterar el output ni la lógica de la aplicación.
+    chunkSizeWarningLimit: 1500,
+  },
 })

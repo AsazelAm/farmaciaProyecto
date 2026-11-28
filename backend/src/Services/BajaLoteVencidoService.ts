@@ -1,4 +1,4 @@
-import type { PoolConnection } from 'mariadb';
+ import type { PoolConnection } from 'mariadb';
 import conectar from '../config/db';
 import DataBajaLoteVencido, {
     ACCIONES_BAJA,

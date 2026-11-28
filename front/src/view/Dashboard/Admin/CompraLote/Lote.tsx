@@ -117,7 +117,7 @@ export default function Lote() {
   });
 
   // GetLoteApi no valida con Zod: tipamos explícitamente para no propagar `any`.
-  const lotes: LoteListItemType[] = data?.data ?? [];
+  const lotes = useMemo<LoteListItemType[]>(() => data?.data ?? [], [data?.data]);
   const total = data?.total ?? 0;
   const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
 

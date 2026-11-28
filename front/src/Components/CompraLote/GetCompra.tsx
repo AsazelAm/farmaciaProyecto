@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GetCompraByIdApi } from "../../Api/CompraLoteApi"; 
+import { GetCompraByIdApi } from "../../Api/CompraLoteApi";
+import type { DetalleCompraType } from "../../types";
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 type Props = Readonly<{
@@ -246,7 +247,7 @@ export default function GetCompra({ isOpen, setIsOpen, idCompra }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {(compra.detalles ?? []).map((d: any) => (
+                    {(compra.detalles ?? []).map((d: DetalleCompraType) => (
                       <Fragment key={d.idLote}>
                         <tr className="border-b" style={{ borderColor: COLORS.border }}>
                           <td className="px-2 py-3 align-top">

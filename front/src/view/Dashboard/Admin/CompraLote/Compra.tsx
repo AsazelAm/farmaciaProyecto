@@ -143,7 +143,7 @@ export default function Compra() {
   }, []);
 
   // Filtros y Derivaciones
-  const listaCompras = comprasResponse?.data ?? [];
+  const listaCompras = useMemo<CompraType[]>(() => comprasResponse?.data ?? [], [comprasResponse?.data]);
   
   const comprasFiltradas = useMemo<CompraType[]>(() => {
     const query = search.trim().toLowerCase();
@@ -169,7 +169,7 @@ export default function Compra() {
     if (!stats?.porEstado) return { totalInversion: 0, cantidadFacturas: 0, cantidadCompletadas: 0 };
     
     return stats.porEstado.reduce(
-      (acc, s: any) => {
+      (acc, s) => {
         const cantidad = Number(s.cantidad ?? 0);
         acc.totalInversion += Number(s.monto ?? 0);
         acc.cantidadFacturas += cantidad;

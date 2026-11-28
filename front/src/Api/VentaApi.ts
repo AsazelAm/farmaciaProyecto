@@ -24,11 +24,15 @@ type ErrorConAlerta = Error & {
  * conservamos en el `Error` para que el POS pueda mostrarla sin reimplementar
  * umbrales ni depender del toast genérico.
  */
-function errorConAlerta(data: any, fallback: string): ErrorConAlerta {
-  const error = new Error(data?.error || data?.message || fallback) as ErrorConAlerta;
-  const alertaFEFO = AlertaFEFOSchema.safeParse(data?.alertaFEFO);
+function errorConAlerta(data: unknown, fallback: string): ErrorConAlerta {
+  const body = typeof data === 'object' && data !== null ? data as Record<string, unknown> : {};
+  const candidato = body.error || body.message;
+  const mensaje = candidato ? String(candidato) : fallback;
+
+  const error = new Error(mensaje) as ErrorConAlerta;
+  const alertaFEFO = AlertaFEFOSchema.safeParse(body.alertaFEFO);
   if (alertaFEFO.success) error.alertaFEFO = alertaFEFO.data;
-  const alertaVencimiento = AlertaVencimientoSchema.safeParse(data?.alertaVencimiento);
+  const alertaVencimiento = AlertaVencimientoSchema.safeParse(body.alertaVencimiento);
   if (alertaVencimiento.success) error.alertaVencimiento = alertaVencimiento.data;
   return error;
 }

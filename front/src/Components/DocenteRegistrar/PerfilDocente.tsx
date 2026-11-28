@@ -1,6 +1,4 @@
 // CAMBIADO: No necesitas useState si usas react-hook-form para todo
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from 'react-toastify';
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import type { CreateCertiDoc } from '../../types';
 import type { CreateReferencia } from '../../types';
