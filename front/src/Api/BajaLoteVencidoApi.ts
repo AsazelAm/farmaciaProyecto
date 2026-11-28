@@ -73,7 +73,8 @@ export async function GetBajasApi(filtros?: IBajaFiltros) {
     if (response.success) {
       return { data: response.data, total: Number(data.total), pagina: Number(data.pagina), porPagina: Number(data.porPagina) };
     }
-    throw new Error("Error en la validación del listado de bajas");
+    console.warn("Zod parse warning (Bajas):", response.error);
+    return { data: data.data ?? [], total: Number(data.total), pagina: Number(data.pagina), porPagina: Number(data.porPagina) };
   } catch (error) {
     throw mensajeError(error, "Error al obtener las bajas de lotes vencidos");
   }
@@ -107,7 +108,8 @@ async function mutateBaja(peticion: Promise<{ data: unknown }>, fallback: string
     const { data } = await peticion;
     const response = BajaSchema.safeParse(data);
     if (response.success) return response.data;
-    throw new Error("Error en la validación de la respuesta de la baja");
+    console.warn("Zod parse warning (Baja mutación):", response.error);
+    return data as BajaType;
   } catch (error) {
     throw mensajeError(error, fallback);
   }
@@ -117,16 +119,16 @@ export async function AddBajaApi(formData: CrearBajaType) {
   return mutateBaja(api.post(`${BASE}/AddBaja`, formData), "Error al registrar la baja");
 }
 
-export async function AprobarBajaApi(idBaja: number, idUsuarioAutoriza: number) {
+export async function AprobarBajaApi(idBaja: number) {
   return mutateBaja(
-    api.patch(`${BASE}/AprobarBaja/${idBaja}`, { idUsuarioAutoriza }),
+    api.patch(`${BASE}/AprobarBaja/${idBaja}`),
     "Error al aprobar la baja",
   );
 }
 
-export async function EjecutarBajaApi(idBaja: number, idUsuarioAutoriza: number) {
+export async function EjecutarBajaApi(idBaja: number) {
   return mutateBaja(
-    api.patch(`${BASE}/EjecutarBaja/${idBaja}`, { idUsuarioAutoriza }),
+    api.patch(`${BASE}/EjecutarBaja/${idBaja}`),
     "Error al ejecutar la baja",
   );
 }

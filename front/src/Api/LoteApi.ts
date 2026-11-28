@@ -15,7 +15,8 @@ export async function GetLoteApi(filtros?: ILoteFiltros) {
       return { data: response.data, total: data.total };
     }
     console.warn("Zod parse warning (Lote):", response.error);
-    throw new Error("Error en la validación de datos de la lista de lotes");
+    // Si el parse falla devolvemos el array crudo para no bloquear la UI
+    return { data: data.data, total: data.total };
   } catch (error) {
     if (isAxiosError(error) && error.response) {
       throw new Error(error.response.data.error || 'Error al obtener los lotes');

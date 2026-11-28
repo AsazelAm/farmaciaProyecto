@@ -6,26 +6,34 @@ import type { PoolConnection } from 'mariadb';
 // `producto.stockTotal` existe como columna, por lo que se mantiene como
 // snapshot, pero SIEMPRE se recalcula con esta única regla:
 //
-//     SUM(lote.stock) donde lote.estado = 'activo'
-//                      y lote.fechaVencimiento > CURDATE()
+//     SUM(GREATEST(l.stock - reservaBajaActiva, 0))
+//       donde lote.estado = 'activo'
+//         y lote.fechaVencimiento > CURDATE()
 //
-// Con esto el valor nunca incluye lotes vencidos (fechaVencimiento <= CURDATE),
-// en cuarentena, devueltos, cancelados ni pendientes. Es la misma condición
-// que usa el punto de venta para seleccionar lotes, de modo que
-// `stockTotal` y el stock realmente dispensable no pueden divergir.
+// `reservaBajaActiva` = SUM(cantidadAfectada) de mermalote en estado
+// 'pendiente' o 'aprobada' para ese lote. Así una baja parcial solo reserva
+// la cantidad afectada y el resto del lote sigue vendible.
 //
-// Toda operación que modifique `lote.stock` o `lote.estado` debe llamar a
-// `recalcularStockTotal` DENTRO de la misma transacción SQL.
+// Toda operación que modifique `lote.stock`, `lote.estado` o mermas activas
+// debe llamar a `recalcularStockTotal` DENTRO de la misma transacción SQL.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Condición SQL reutilizable: un lote es vendible solo si está activo y vigente. */
-export const CONDICION_LOTE_VENDIBLE = `l.estado = 'activo' AND l.fechaVencimiento > CURDATE()`;
+/** Subconsulta SQL: unidades reservadas por bajas pendientes/aprobadas de un lote. */
+export const SQL_RESERVA_BAJA_ACTIVA = (aliasLote: string): string => `(
+    SELECT COALESCE(SUM(b.cantidadAfectada), 0)
+    FROM mermalote b
+    WHERE b.idLote = ${aliasLote}.idLote
+      AND b.estado IN ('pendiente','aprobada')
+)`;
+
+/** Condición SQL reutilizable: lote vendible si está activo, vigente y con stock efectivo. */
+export const CONDICION_LOTE_VENDIBLE = `l.estado = 'activo' AND l.fechaVencimiento > CURDATE() AND (l.stock - ${SQL_RESERVA_BAJA_ACTIVA('l')}) > 0`;
 
 /** UPDATE canónico del snapshot de stock vendible (alias `p` = producto). */
 export const SQL_RECALCULAR_STOCK_TOTAL = `
     UPDATE producto p
     SET stockTotal = (
-        SELECT COALESCE(SUM(l.stock), 0)
+        SELECT COALESCE(SUM(GREATEST(l.stock - ${SQL_RESERVA_BAJA_ACTIVA('l')}, 0)), 0)
         FROM lote l
         WHERE l.idProducto = p.idProducto
           AND l.estado = 'activo'

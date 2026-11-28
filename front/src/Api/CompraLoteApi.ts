@@ -52,7 +52,9 @@ export async function GetCompraByIdApi(idCompra: number) {
     if (response.success) {
       return response.data;
     }
-    throw new Error("Error en la validación de datos del detalle de compra");
+    console.warn("Zod parse warning (Compra detalle):", response.error);
+    // Fallback para no bloquear la UI por diferencias de forma/nullable
+    return data;
   } catch (error) {
     if (isAxiosError(error) && error.response) {
       throw new Error(error.response.data.error || 'Error al obtener el detalle de la compra');

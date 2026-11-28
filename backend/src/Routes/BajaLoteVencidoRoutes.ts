@@ -82,14 +82,14 @@ router.post('/AddBaja',
 
 router.patch('/AprobarBaja/:idBaja',
     requireRoles('Admin', 'EncargadoInventario'),
-    [idParam('idBaja'), body('idUsuarioAutoriza').isInt({ min: 1 }).withMessage('idUsuarioAutoriza es obligatorio.').toInt()],
+    [idParam('idBaja')],
     handleInputErrors,
     BajaLoteVencidoControllers.AprobarBajaC,
 );
 
 router.patch('/EjecutarBaja/:idBaja',
     requireRoles('Admin', 'EncargadoInventario'),
-    [idParam('idBaja'), body('idUsuarioAutoriza').isInt({ min: 1 }).withMessage('idUsuarioAutoriza es obligatorio.').toInt()],
+    [idParam('idBaja')],
     handleInputErrors,
     BajaLoteVencidoControllers.EjecutarBajaC,
 );

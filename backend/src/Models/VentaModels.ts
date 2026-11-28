@@ -52,7 +52,7 @@ const DataVenta = {
                 let cantidadRestante = Number(detalle.cantidad);
                 if (cantidadRestante <= 0) throw new Error('La cantidad debe ser mayor a 0.');
                 // REGLA DE NEGOCIO: jamás dispensar lotes vencidos ni en cuarentena.
-                const lotesDisponibles = await conection.query(`SELECT idLote, stock, estado, fechaVencimiento FROM lote WHERE idProducto = ? AND estado = 'activo' AND fechaVencimiento > CURDATE() ORDER BY fechaVencimiento ASC, idLote ASC FOR UPDATE`, [detalle.idProducto]);
+                const lotesDisponibles = await conection.query(`SELECT l.idLote, l.estado, l.fechaVencimiento, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock FROM lote l WHERE l.idProducto = ? AND l.estado = 'activo' AND l.fechaVencimiento > CURDATE() HAVING stock > 0 ORDER BY l.fechaVencimiento ASC, l.idLote ASC FOR UPDATE`, [detalle.idProducto]);
                 if ((lotesDisponibles as any[]).length === 0) throw new Error(`No hay lotes activos disponibles para el producto #${detalle.idProducto}.`);
                 let stockTotalDisponible = 0;
                 for (const l of lotesDisponibles as any[]) stockTotalDisponible += Number(l.stock);
@@ -141,7 +141,7 @@ const DataVenta = {
             for (const detalle of datos.detalles) {
                 let cantidadRestante = Number(detalle.cantidad);
                 if (cantidadRestante <= 0) throw new Error('La cantidad debe ser mayor a 0.');
-                const lotesDisponibles = await conection.query(`SELECT idLote, stock, fechaVencimiento FROM lote WHERE idProducto = ? AND estado = 'activo' AND fechaVencimiento > CURDATE() ORDER BY fechaVencimiento ASC, idLote ASC FOR UPDATE`, [detalle.idProducto]);
+                const lotesDisponibles = await conection.query(`SELECT l.idLote, l.fechaVencimiento, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock FROM lote l WHERE l.idProducto = ? AND l.estado = 'activo' AND l.fechaVencimiento > CURDATE() HAVING stock > 0 ORDER BY l.fechaVencimiento ASC, l.idLote ASC FOR UPDATE`, [detalle.idProducto]);
                 if ((lotesDisponibles as any[]).length === 0) throw new Error(`No hay lotes activos disponibles para el producto #${detalle.idProducto}.`);
                 let stockTotalDisponible = 0;
                 for (const l of lotesDisponibles as any[]) stockTotalDisponible += Number(l.stock);
@@ -209,10 +209,10 @@ const DataVenta = {
     async AlertaFEFO(idProducto: number, idLote: number) {
         const conection = await conectar.getConnection();
         try {
-            const lotes = await conection.query(`SELECT idLote, codigo, numeroLote, stock, fechaVencimiento, estado, DATEDIFF(fechaVencimiento, CURDATE()) AS diasRestantes FROM lote WHERE idLote = ? AND estado = 'activo' AND fechaVencimiento > CURDATE()`, [idLote]);
+            const lotes = await conection.query(`SELECT l.idLote, l.codigo, l.numeroLote, l.fechaVencimiento, l.estado, DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock FROM lote l WHERE l.idLote = ? AND l.estado = 'activo' AND l.fechaVencimiento > CURDATE() HAVING stock > 0`, [idLote]);
             const seleccionado = (lotes as any[])[0];
-            if (!seleccionado) return { existe: false, cumpleFEFO: false, mensaje: 'El lote no está disponible para dispensación (vencido o inactivo).' };
-            const fefo = await conection.query(`SELECT idLote, codigo, numeroLote, stock, fechaVencimiento, DATEDIFF(fechaVencimiento, CURDATE()) AS diasRestantes FROM lote WHERE idProducto = ? AND estado = 'activo' AND fechaVencimiento > CURDATE() AND stock > 0 ORDER BY fechaVencimiento ASC, idLote ASC LIMIT 1`, [idProducto]);
+            if (!seleccionado) return { existe: false, cumpleFEFO: false, mensaje: 'El lote no está disponible para dispensación (vencido, en baja o inactivo).' };
+            const fefo = await conection.query(`SELECT l.idLote, l.codigo, l.numeroLote, l.fechaVencimiento, DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock FROM lote l WHERE l.idProducto = ? AND l.estado = 'activo' AND l.fechaVencimiento > CURDATE() HAVING stock > 0 ORDER BY l.fechaVencimiento ASC, l.idLote ASC LIMIT 1`, [idProducto]);
             const loteFEFO = (fefo as any[])[0] ?? null;
             const diasSeleccionado = Number(seleccionado.diasRestantes ?? 0);
             const diasFEFO = loteFEFO ? Number(loteFEFO.diasRestantes ?? 0) : diasSeleccionado;
@@ -228,7 +228,7 @@ const DataVenta = {
     async LotesDisponiblesPorProducto(idProducto: number) {
         const conection = await conectar.getConnection();
         try {
-            const lotes = await conection.query(`SELECT idLote, codigo, numeroLote, stock, fechaVencimiento, precioCompra, estado, DATEDIFF(fechaVencimiento, CURDATE()) AS diasRestantes FROM lote WHERE idProducto = ? AND estado = 'activo' AND fechaVencimiento > CURDATE() AND stock > 0 ORDER BY fechaVencimiento ASC, idLote ASC`, [idProducto]);
+            const lotes = await conection.query(`SELECT l.idLote, l.codigo, l.numeroLote, l.fechaVencimiento, l.precioCompra, l.estado, DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock FROM lote l WHERE l.idProducto = ? AND l.estado = 'activo' AND l.fechaVencimiento > CURDATE() HAVING stock > 0 ORDER BY l.fechaVencimiento ASC, l.idLote ASC`, [idProducto]);
             return (lotes as any[]).map((l:any)=>({ ...l, stock: Number(l.stock), diasRestantes: Number(l.diasRestantes ?? 0) }));
         } finally {
             conection.release();
@@ -241,13 +241,13 @@ const DataVenta = {
         if (idsLote.length === 0) return null;
         const conection = await conectar.getConnection();
         try {
-            const filas = await conection.query(`SELECT l.idLote, l.idProducto, l.codigo, l.numeroLote, l.stock, l.fechaVencimiento, DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes, IF(l.estado = 'activo' AND l.fechaVencimiento > CURDATE(), 1, 0) AS esVendible FROM lote l WHERE l.idLote IN (${idsLote.map(() => '?').join(', ')})`, idsLote);
+            const filas = await conection.query(`SELECT l.idLote, l.idProducto, l.codigo, l.numeroLote, l.fechaVencimiento, DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock, IF(l.estado = 'activo' AND l.fechaVencimiento > CURDATE() AND (l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0)) > 0, 1, 0) AS esVendible FROM lote l WHERE l.idLote IN (${idsLote.map(() => '?').join(', ')})`, idsLote);
             const lotes = filas as any[];
             if (lotes.length === 0) return null;
             const idsProducto = [...new Set(lotes.map((l) => Number(l.idProducto)))];
             const fEFOPorProducto = new Map<number, any>();
             for (const idProducto of idsProducto) {
-                const res = await conection.query(`SELECT idLote, codigo, numeroLote, stock, fechaVencimiento, DATEDIFF(fechaVencimiento, CURDATE()) AS diasRestantes FROM lote WHERE idProducto = ? AND estado = 'activo' AND stock > 0 ORDER BY fechaVencimiento ASC, idLote ASC LIMIT 1`, [idProducto]);
+                const res = await conection.query(`SELECT l.idLote, l.codigo, l.numeroLote, l.fechaVencimiento, DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes, GREATEST(l.stock - COALESCE((SELECT SUM(b.cantidadAfectada) FROM mermalote b WHERE b.idLote = l.idLote AND b.estado IN ('pendiente','aprobada')), 0), 0) AS stock FROM lote l WHERE l.idProducto = ? AND l.estado = 'activo' AND l.fechaVencimiento > CURDATE() HAVING stock > 0 ORDER BY l.fechaVencimiento ASC, l.idLote ASC LIMIT 1`, [idProducto]);
                 const loteFEFO = (res as any[])[0];
                 if (loteFEFO) fEFOPorProducto.set(idProducto, loteFEFO);
             }

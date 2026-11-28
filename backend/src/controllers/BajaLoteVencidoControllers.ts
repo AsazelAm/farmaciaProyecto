@@ -122,7 +122,7 @@ export class BajaLoteVencidoControllers {
         try {
             const baja = await BajaLoteVencidoService.aprobar(
                 Number(req.params.idBaja),
-                Number(req.body.idUsuarioAutoriza),
+                req.user!.idUsuario,
             );
             return res.status(200).json(baja);
         } catch (error) {
@@ -135,7 +135,7 @@ export class BajaLoteVencidoControllers {
         try {
             const baja = await BajaLoteVencidoService.ejecutar(
                 Number(req.params.idBaja),
-                Number(req.body.idUsuarioAutoriza),
+                req.user!.idUsuario,
             );
             return res.status(200).json(baja);
         } catch (error) {

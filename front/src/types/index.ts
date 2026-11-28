@@ -1,4 +1,4 @@
-import { z } from "zod";
+﻿import { z } from "zod";
 
 export const LoginShcema = z.object({
   email: z
@@ -66,7 +66,7 @@ const GetUserShcemass = z.object({
   ci: z.string().nullable(),
   F_inicio: z
     .string()
-    .refine((date) => !isNaN(Date.parse(date)), { message: "Fecha inválida" })
+    .refine((date) => !isNaN(Date.parse(date)), { message: "Fecha invÃ¡lida" })
     .transform((date) => date.split("T")[0])
     .nullable(),
   email: z.string().nullable(),
@@ -291,7 +291,7 @@ export const ProductoArray = z.object({
 });
 export const ProductoShcemass = z.array(ProductoArray);
 
-// ── Entradas para el alta/edición de producto ─────────────────────────────────
+// â”€â”€ Entradas para el alta/ediciÃ³n de producto â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export interface ProductoPrincipioInput {
   idPrincipioActivo?: number;
   nombre?:            string;
@@ -368,12 +368,14 @@ export const LoteArray = z.object({
 
 
 // ========================================================================
-// TYPES: COMPRA, DETALLE COMPRA Y LOTES (MÓDULO DE COMPRAS)
+// TYPES: COMPRA, DETALLE COMPRA Y LOTES (MÃ“DULO DE COMPRAS)
 // ========================================================================
 
 // 1. Schema para DetalleCompra (Lo que devuelve el backend al consultar una compra)
 export const DetalleCompraSchema = z.object({
   cantidad: z.number(),
+  cantidadRecibida: z.number().nullable().optional(),
+  cantidadRechazada: z.number().nullable().optional(),
   precioUnitario: z.union([z.number(), z.string()]).transform(Number),
   descuento: z.union([z.number(), z.string()]).transform(Number),
   subtotal: z.union([z.number(), z.string()]).transform(Number),
@@ -390,7 +392,7 @@ export const DetalleCompraSchema = z.object({
   estadoLote: z.string().optional(),
   codigoBarra: z.string().optional(),
   concentracion: z.string().nullable().optional(),
-  nombreGenerico: z.string().optional(),
+  nombreGenerico: z.string().nullable().optional(),
   nombreComercial: z.string().nullable().optional(),
   nombreLaboratorio: z.string().optional(),
 });
@@ -426,13 +428,13 @@ export const CompraSchema = z.object({
 export const CompraListSchema = z.array(CompraSchema);
 export type CompraType = z.infer<typeof CompraSchema>;
 
-// 3. Schemas para Creación/Actualización (Inputs)
+// 3. Schemas para CreaciÃ³n/ActualizaciÃ³n (Inputs)
 export const LoteInputSchema = z.object({
   idProducto: z.number(),
   codigo: z.string(),
   numeroLote: z.string(),
   stock: z.number().min(1, 'El stock debe ser mayor a 0'),
-  precioCompra: z.number().min(0.01, 'El precio debe ser válido'),
+  precioCompra: z.number().min(0.01, 'El precio debe ser vÃ¡lido'),
   descuento: z.number().default(0),
   fechaVencimiento: z.string(),
   fechaFabricacion: z.string().nullable().optional(),
@@ -456,7 +458,7 @@ export type ILoteInput = z.infer<typeof LoteInputSchema>;
 export type CreateCompraType = z.infer<typeof CreateCompraSchema>;
 export type UpdateCompraType = CreateCompraType; // La estructura de update es la misma en tu controlador
 
-// 4. Schema para Filtros de Búsqueda
+// 4. Schema para Filtros de BÃºsqueda
 export const CompraFiltrosSchema = z.object({
   estado: z.enum(['pendiente', 'parcial', 'completado', 'cancelado', 'rechazado', 'devuelto_parcial', 'devuelto_total']).optional(),
   idProveedor: z.number().optional(),
@@ -469,7 +471,7 @@ export const CompraFiltrosSchema = z.object({
 
 export type ICompraFiltros = z.infer<typeof CompraFiltrosSchema>;
 
-// 5. Schema para Estadísticas del Dashboard
+// 5. Schema para EstadÃ­sticas del Dashboard
 export const CompraEstadisticasSchema = z.object({
   porEstado: z.array(z.any()), // array de {estado, cantidad, monto}
   totalMes: z.number(),
@@ -484,7 +486,7 @@ export type CompraEstadisticasType = z.infer<typeof CompraEstadisticasSchema>;
 // AGREGAR ESTO A TU types/index.ts (reemplaza el LoteArray simple existente)
 // ========================================================================
 
-// ── Schema de Lote (listado, con datos de producto y proveedor) ────────────
+// â”€â”€ Schema de Lote (listado, con datos de producto y proveedor) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const LoteListItemSchema = z.object({
   idLote: z.number(),
   codigo: z.string(),
@@ -500,7 +502,7 @@ export const LoteListItemSchema = z.object({
   idProducto: z.number(),
   idProveedor: z.number(),
   // Datos del JOIN
-  nombreGenerico: z.string(),
+  nombreGenerico: z.string().nullable(),
   nombreComercial: z.string().nullable(),
   codigoBarra: z.string().optional(),
   proveedor: z.string(),
@@ -510,7 +512,7 @@ export const LoteListItemSchema = z.object({
 export const LoteListSchema = z.array(LoteListItemSchema);
 export type LoteListItemType = z.infer<typeof LoteListItemSchema>;
 
-// ── Filtros de búsqueda de lotes ────────────────────────────────────────────
+// â”€â”€ Filtros de bÃºsqueda de lotes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const LoteFiltrosSchema = z.object({
   estado: z.enum(['pendiente', 'activo', 'vencido', 'cancelado', 'cuarentena', 'devuelto']).optional(),
   idProducto: z.number().optional(),
@@ -525,7 +527,7 @@ export type ILoteFiltros = z.infer<typeof LoteFiltrosSchema>;
 
 
 // ========================================================================
-// TYPES: VENTA, DETALLE VENTA Y RECIBO (MÓDULO DE VENTAS)
+// TYPES: VENTA, DETALLE VENTA Y RECIBO (MÃ“DULO DE VENTAS)
 // ========================================================================
 
 // 1. Schema para DetalleVenta (Lo que devuelve el backend al consultar una venta)
@@ -534,7 +536,7 @@ export const DetalleVentaSchema = z.object({
   precioUnitario: z.union([z.number(), z.string()]).transform(Number),
   descuento: z.union([z.number(), z.string()]).transform(Number),
   subtotal: z.union([z.number(), z.string()]).transform(Number),
-  // Campos extraídos del JOIN con Lote y Producto
+  // Campos extraÃ­dos del JOIN con Lote y Producto
   idLote: z.number().optional(),
   numeroLote: z.string().optional(),
   codigo: z.string().optional(),
@@ -591,12 +593,12 @@ export const VentaSchema = z.object({
 export const VentaListSchema = z.array(VentaSchema);
 export type VentaType = z.infer<typeof VentaSchema>;
 
-// 4. Schemas para Creación/Actualización (Inputs)
+// 4. Schemas para CreaciÃ³n/ActualizaciÃ³n (Inputs)
 export const DetalleVentaInputSchema = z.object({
   idProducto: z.number(),
   idLote: z.number(),
   cantidad: z.number().min(1, 'La cantidad debe ser mayor a 0'),
-  precioUnitario: z.number().min(0.01, 'El precio debe ser válido'),
+  precioUnitario: z.number().min(0.01, 'El precio debe ser vÃ¡lido'),
   descuento: z.number().default(0),
 });
 
@@ -626,7 +628,7 @@ export const ChangeEstadoVentaSchema = z.object({
 
 export type ChangeEstadoVentaType = z.infer<typeof ChangeEstadoVentaSchema>;
 
-// 6. Schema para Filtros de Búsqueda
+// 6. Schema para Filtros de BÃºsqueda
 export const VentaFiltrosSchema = z.object({
   estado: z.enum(['pendiente', 'completado', 'cancelado', 'devuelto_parcial', 'devuelto_total']).optional(),
   idCliente: z.number().optional(),
@@ -640,7 +642,7 @@ export const VentaFiltrosSchema = z.object({
 
 export type IVentaFiltros = z.infer<typeof VentaFiltrosSchema>;
 
-// 8. Schema para Estadísticas del Dashboard
+// 8. Schema para EstadÃ­sticas del Dashboard
 export const VentaEstadisticasSchema = z.object({
   porEstado: z.array(z.any()), // array de {estado, cantidad, monto}
   totalMes: z.number(),
@@ -655,7 +657,7 @@ export type VentaEstadisticasType = z.infer<typeof VentaEstadisticasSchema>;
 // AGREGAR ESTO A TU types/index.ts (lotes disponibles para el POS)
 // ========================================================================
 
-// ── Schema de lote disponible para vender (selector FEFO en el POS) ────────
+// â”€â”€ Schema de lote disponible para vender (selector FEFO en el POS) â”€â”€â”€â”€â”€â”€â”€â”€
 export const LoteDisponibleSchema = z.object({
   idLote: z.number(),
   numeroLote: z.string(),
@@ -669,13 +671,13 @@ export const LotesDisponiblesSchema = z.array(LoteDisponibleSchema);
 export type LoteDisponibleType = z.infer<typeof LoteDisponibleSchema>;
 
 // ========================================================================
-// TYPES: DASHBOARD PRINCIPAL (MÉTRICAS, GRÁFICOS Y ALERTAS)
+// TYPES: DASHBOARD PRINCIPAL (MÃ‰TRICAS, GRÃFICOS Y ALERTAS)
 // ========================================================================
 
-// Valores DECIMAL/SUM llegan como string según el driver de MariaDB
+// Valores DECIMAL/SUM llegan como string segÃºn el driver de MariaDB
 const MontoLike = z.union([z.number(), z.string()]).transform(Number);
 
-// ── Resumen de indicadores (KPIs) ────────────────────────────────────────────
+// â”€â”€ Resumen de indicadores (KPIs) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const DashboardKpisSchema = z.object({
   kpis: z.object({
     ventasTotales: z.object({
@@ -704,7 +706,7 @@ export const DashboardKpisSchema = z.object({
 
 export type DashboardKpisType = z.infer<typeof DashboardKpisSchema>;
 
-// ── Serie de ventas por mes ──────────────────────────────────────────────────
+// â”€â”€ Serie de ventas por mes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VentaPorMesSchema = z.object({
   mes: z.string(),
   cantidad: z.number(),
@@ -713,7 +715,7 @@ export const VentaPorMesSchema = z.object({
 export const VentasPorMesesSchema = z.array(VentaPorMesSchema);
 export type VentasPorMesesType = z.infer<typeof VentasPorMesesSchema>;
 
-// ── Productos más vendidos ───────────────────────────────────────────────────
+// â”€â”€ Productos mÃ¡s vendidos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ProductoMasVendidoSchema = z.object({
   idProducto: z.number(),
   codigoBarra: z.string(),
@@ -725,7 +727,7 @@ export const ProductoMasVendidoSchema = z.object({
 export const ProductosMasVendidosSchema = z.array(ProductoMasVendidoSchema);
 export type ProductosMasVendidosType = z.infer<typeof ProductosMasVendidosSchema>;
 
-// ── Ventas por estado ────────────────────────────────────────────────────────
+// â”€â”€ Ventas por estado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VentaPorEstadoSchema = z.object({
   estado: z.string(),
   cantidad: z.number(),
@@ -734,7 +736,7 @@ export const VentaPorEstadoSchema = z.object({
 export const VentasPorEstadoSchema = z.array(VentaPorEstadoSchema);
 export type VentasPorEstadoType = z.infer<typeof VentasPorEstadoSchema>;
 
-// ── Ventas por sucursal ──────────────────────────────────────────────────────
+// â”€â”€ Ventas por sucursal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VentaPorSucursalSchema = z.object({
   idSucursal: z.number(),
   nombre: z.string(),
@@ -744,7 +746,7 @@ export const VentaPorSucursalSchema = z.object({
 export const VentasPorSucursalSchema = z.array(VentaPorSucursalSchema);
 export type VentasPorSucursalType = z.infer<typeof VentasPorSucursalSchema>;
 
-// ── Ventas por forma de pago ─────────────────────────────────────────────────
+// â”€â”€ Ventas por forma de pago â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VentaPorFormaPagoSchema = z.object({
   tipoPago: z.string(),
   cantidad: z.number(),
@@ -753,7 +755,7 @@ export const VentaPorFormaPagoSchema = z.object({
 export const VentasPorFormaPagoSchema = z.array(VentaPorFormaPagoSchema);
 export type VentasPorFormaPagoType = z.infer<typeof VentasPorFormaPagoSchema>;
 
-// ── Productos con stock bajo ─────────────────────────────────────────────────
+// â”€â”€ Productos con stock bajo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const StockBajoItemSchema = z.object({
   idProducto: z.number(),
   codigoBarra: z.string(),
@@ -765,7 +767,7 @@ export const StockBajoItemSchema = z.object({
 export const StockBajoSchema = z.array(StockBajoItemSchema);
 export type StockBajoType = z.infer<typeof StockBajoSchema>;
 
-// ── Lotes próximos a vencer ──────────────────────────────────────────────────
+// â”€â”€ Lotes prÃ³ximos a vencer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const LotePorVencerSchema = z.object({
   idLote: z.number(),
   numeroLote: z.string(),
@@ -781,7 +783,7 @@ export const LotePorVencerSchema = z.object({
 export const LotesPorVencerSchema = z.array(LotePorVencerSchema);
 export type LotesPorVencerType = z.infer<typeof LotesPorVencerSchema>;
 
-// ── Últimas ventas registradas ───────────────────────────────────────────────
+// â”€â”€ Ãšltimas ventas registradas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const UltimaVentaSchema = z.object({
   idVenta: z.number(),
   fechaCreacion: z.string(),
@@ -798,7 +800,7 @@ export const UltimaVentaSchema = z.object({
 export const UltimasVentasSchema = z.array(UltimaVentaSchema);
 export type UltimasVentasType = z.infer<typeof UltimasVentasSchema>;
 
-// ── Dashboard completo (respuesta de /GetDashboard) ──────────────────────────
+// â”€â”€ Dashboard completo (respuesta de /GetDashboard) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const DashboardSchema = z.object({
   resumen: DashboardKpisSchema,
   ventasPorMeses: VentasPorMesesSchema,
@@ -821,12 +823,12 @@ export const FrecuenciaReporteSchema = z.enum(["diario", "semanal", "mensual"]);
 export type FrecuenciaReporte = z.infer<typeof FrecuenciaReporteSchema>;
 
 export const MESES: Record<FrecuenciaReporte, string> = {
-  diario: "Día",
+  diario: "DÃ­a",
   semanal: "Semana",
   mensual: "Mes",
 };
 
-// ── Fila de resumen agrupada por periodo ──────────────────────────────────────
+// â”€â”€ Fila de resumen agrupada por periodo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReportePeriodoSchema = z.object({
   unidad: z.string(),
   etiqueta: z.string(),
@@ -839,7 +841,7 @@ export const ReportePeriodoSchema = z.object({
 export const ReportePeriodosSchema = z.array(ReportePeriodoSchema);
 export type ReportePeriodoType = z.infer<typeof ReportePeriodoSchema>;
 
-// ── Venta individual del detalle del reporte ──────────────────────────────────
+// â”€â”€ Venta individual del detalle del reporte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteVentaDetalleSchema = z.object({
   idVenta: z.number(),
   numeroFactura: z.string().nullable(),
@@ -858,7 +860,7 @@ export const ReporteVentasDetalleSchema = z.array(ReporteVentaDetalleSchema);
 export type ReporteVentaDetalleType = z.infer<typeof ReporteVentaDetalleSchema>;
 export type ReporteVentasDetalleType = z.infer<typeof ReporteVentasDetalleSchema>;
 
-// ── Totales del periodo (solo ventas completadas) ─────────────────────────────
+// â”€â”€ Totales del periodo (solo ventas completadas) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteTotalesSchema = z.object({
   cantidad: z.number(),
   subtotal: MontoLike,
@@ -868,7 +870,7 @@ export const ReporteTotalesSchema = z.object({
 });
 export type ReporteTotalesType = z.infer<typeof ReporteTotalesSchema>;
 
-// ── Respuesta completa de /Reporte/GetDatos ───────────────────────────────────
+// â”€â”€ Respuesta completa de /Reporte/GetDatos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteDatosSchema = z.object({
   frecuencia: FrecuenciaReporteSchema,
   fechaInicio: z.string(),
@@ -883,7 +885,7 @@ export type ReporteDatosType = z.infer<typeof ReporteDatosSchema>;
 // TYPES: REPORTES DE COMPRAS (diario / semanal / mensual + Excel y PDF)
 // ========================================================================
 
-// ── Compra individual del detalle del reporte ─────────────────────────────────
+// â”€â”€ Compra individual del detalle del reporte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteCompraDetalleSchema = z.object({
   idEntidad: z.number(),
   numeroFactura: z.string().nullable(),
@@ -901,7 +903,7 @@ export const ReporteComprasDetalleSchema = z.array(ReporteCompraDetalleSchema);
 export type ReporteCompraDetalleType = z.infer<typeof ReporteCompraDetalleSchema>;
 export type ReporteComprasDetalleType = z.infer<typeof ReporteComprasDetalleSchema>;
 
-// ── Respuesta completa de /Reporte/GetDatosCompra ─────────────────────────────
+// â”€â”€ Respuesta completa de /Reporte/GetDatosCompra â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteCompraDatosSchema = z.object({
   frecuencia: FrecuenciaReporteSchema,
   fechaInicio: z.string(),
@@ -916,7 +918,7 @@ export type ReporteCompraDatosType = z.infer<typeof ReporteCompraDatosSchema>;
 // TYPES: DEVOLUCIONES (VENTA AL CLIENTE Y A PROVEEDOR)
 // ========================================================================
 
-// ── Enums compartidos con los ENUM de la base de datos ────────────────────────
+// â”€â”€ Enums compartidos con los ENUM de la base de datos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const MotivoDevVentaSchema = z.enum([
   'error_dispensacion',
   'reaccion_adversa',
@@ -948,7 +950,7 @@ export type EstadoDevProveedor = z.infer<typeof EstadoDevProveedorSchema>;
 export const DestinoDevVentaSchema = z.enum(['reingreso_stock', 'merma', 'cuarentena']);
 export type DestinoDevVenta = z.infer<typeof DestinoDevVentaSchema>;
 
-// ── Devolución de venta (cliente → farmacia) ──────────────────────────────────
+// â”€â”€ DevoluciÃ³n de venta (cliente â†’ farmacia) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const DevVentaListItemSchema = z.object({
   idDevolucionVenta: z.number(),
   fechaCreacion: z.string(),
@@ -1006,7 +1008,7 @@ export const DevVentaSchema = z.object({
 });
 export type DevVentaType = z.infer<typeof DevVentaSchema>;
 
-// ── Devolución a proveedor (farmacia → proveedor) ─────────────────────────────
+// â”€â”€ DevoluciÃ³n a proveedor (farmacia â†’ proveedor) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const DevProveedorListItemSchema = z.object({
   idDevolucionProveedor: z.number(),
   fechaCreacion: z.string(),
@@ -1062,12 +1064,12 @@ export const DevProveedorSchema = z.object({
 });
 export type DevProveedorType = z.infer<typeof DevProveedorSchema>;
 
-// ── Inputs de creación ────────────────────────────────────────────────────────
+// â”€â”€ Inputs de creaciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const CreateDevVentaDetalleSchema = z.object({
   idLote: z.number(),
   idProducto: z.number(),
   cantidad: z.number().min(1, 'La cantidad debe ser mayor a 0'),
-  precioUnitario: z.number().min(0, 'El precio debe ser válido'),
+  precioUnitario: z.number().min(0, 'El precio debe ser vÃ¡lido'),
   destino: DestinoDevVentaSchema,
 });
 
@@ -1084,7 +1086,7 @@ export type CreateDevVentaType = z.infer<typeof CreateDevVentaSchema>;
 export const CreateDevProveedorDetalleSchema = z.object({
   idLote: z.number(),
   cantidad: z.number().min(1, 'La cantidad debe ser mayor a 0'),
-  precioUnitario: z.number().min(0, 'El precio debe ser válido'),
+  precioUnitario: z.number().min(0, 'El precio debe ser vÃ¡lido'),
 });
 
 export const CreateDevProveedorSchema = z.object({
@@ -1096,7 +1098,7 @@ export const CreateDevProveedorSchema = z.object({
 });
 export type CreateDevProveedorType = z.infer<typeof CreateDevProveedorSchema>;
 
-// ── Resolución de devoluciones ────────────────────────────────────────────────
+// â”€â”€ ResoluciÃ³n de devoluciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ResolverDevVentaSchema = z.object({
   estado: z.enum(['aprobada', 'rechazada', 'completada']),
   metodoReembolso: z.string().optional(),
@@ -1112,7 +1114,7 @@ export const ResolverDevProveedorSchema = z.object({
 });
 export type ResolverDevProveedorType = z.infer<typeof ResolverDevProveedorSchema>;
 
-// ── Filtros ───────────────────────────────────────────────────────────────────
+// â”€â”€ Filtros â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const DevVentaFiltrosSchema = z.object({
   estado: EstadoDevVentaSchema.optional(),
   idVenta: z.number().optional(),
@@ -1137,18 +1139,18 @@ export type IDevProveedorFiltros = z.infer<typeof DevProveedorFiltrosSchema>;
 // TYPES: REPORTE DE CONTROL DE VENCIMIENTOS Y ALERTA FEFO
 // ========================================================================
 
-// ── Niveles del semáforo de vencimiento ─────────────────────────────────────
+// â”€â”€ Niveles del semÃ¡foro de vencimiento â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const NivelVencimientoSchema = z.enum(["vencido", "critico", "advertencia", "optimo"]);
 export type NivelVencimiento = z.infer<typeof NivelVencimientoSchema>;
 
 export const ETIQUETA_NIVEL: Record<NivelVencimiento, string> = {
   vencido: "Vencido",
-  critico: "Crítico",
+  critico: "CrÃ­tico",
   advertencia: "Advertencia",
-  optimo: "Óptimo",
+  optimo: "Ã“ptimo",
 };
 
-// ── Producto normalizado dentro de la fila del reporte ───────────────────────
+// â”€â”€ Producto normalizado dentro de la fila del reporte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientoProductoSchema = z.object({
   idProducto: z.number(),
   codigoBarra: z.string(),
@@ -1161,7 +1163,7 @@ export const VencimientoProductoSchema = z.object({
 });
 export type VencimientoProductoType = z.infer<typeof VencimientoProductoSchema>;
 
-// ── Fila del reporte: un lote con su semáforo y valor en riesgo ─────────────
+// â”€â”€ Fila del reporte: un lote con su semÃ¡foro y valor en riesgo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const LoteVencimientoSchema = z.object({
   idLote: z.number(),
   codigo: z.string(),
@@ -1195,7 +1197,7 @@ export const LotesVencimientoSchema = z.array(LoteVencimientoSchema);
 export type LoteVencimientoType = z.infer<typeof LoteVencimientoSchema>;
 export type LotesVencimientoType = z.infer<typeof LotesVencimientoSchema>;
 
-// ── Resumen por nivel del semáforo ───────────────────────────────────────────
+// â”€â”€ Resumen por nivel del semÃ¡foro â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientoNivelResumenSchema = z.object({
   nivel: NivelVencimientoSchema,
   etiqueta: z.string(),
@@ -1207,7 +1209,7 @@ export const VencimientoNivelResumenSchema = z.object({
 export const VencimientoPorNivelSchema = z.array(VencimientoNivelResumenSchema);
 export type VencimientoPorNivelType = z.infer<typeof VencimientoPorNivelSchema>;
 
-// ── Resumen por laboratorio ──────────────────────────────────────────────────
+// â”€â”€ Resumen por laboratorio â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientoLaboratorioSchema = z.object({
   laboratorio: z.string(),
   lotes: z.number(),
@@ -1217,7 +1219,7 @@ export const VencimientoLaboratorioSchema = z.object({
 export const VencimientoPorLaboratorioSchema = z.array(VencimientoLaboratorioSchema);
 export type VencimientoPorLaboratorioType = z.infer<typeof VencimientoPorLaboratorioSchema>;
 
-// ── Control FEFO por producto ────────────────────────────────────────────────
+// â”€â”€ Control FEFO por producto â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientoControlFEFOSchema = z.object({
   idProducto: z.number(),
   producto: z.string(),
@@ -1234,7 +1236,7 @@ export const VencimientoControlFEFOSchema = z.object({
 export const VencimientoControlFEFOArraySchema = z.array(VencimientoControlFEFOSchema);
 export type VencimientoControlFEFOType = z.infer<typeof VencimientoControlFEFOSchema>;
 
-// ── Resumen general ──────────────────────────────────────────────────────────
+// â”€â”€ Resumen general â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientosResumenSchema = z.object({
   totalLotes: z.number(),
   totalUnidades: z.number(),
@@ -1247,7 +1249,7 @@ export const VencimientosResumenSchema = z.object({
 });
 export type VencimientosResumenType = z.infer<typeof VencimientosResumenSchema>;
 
-// ── Parámetros aplicados a la consulta ───────────────────────────────────────
+// â”€â”€ ParÃ¡metros aplicados a la consulta â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientosParametrosSchema = z.object({
   diasMin: z.number().nullable(),
   diasMax: z.number().nullable(),
@@ -1264,7 +1266,7 @@ export const VencimientosParametrosSchema = z.object({
 });
 export type VencimientosParametrosType = z.infer<typeof VencimientosParametrosSchema>;
 
-// ── Respuesta completa de /Reporte/GetDatosVencimientos ─────────────────────
+// â”€â”€ Respuesta completa de /Reporte/GetDatosVencimientos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteVencimientosDatosSchema = z.object({
   parametros: VencimientosParametrosSchema,
   lotes: LotesVencimientoSchema,
@@ -1272,7 +1274,7 @@ export const ReporteVencimientosDatosSchema = z.object({
 });
 export type ReporteVencimientosDatosType = z.infer<typeof ReporteVencimientosDatosSchema>;
 
-// ── Filtros que envía el frontend ────────────────────────────────────────────
+// â”€â”€ Filtros que envÃ­a el frontend â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReporteVencimientosFiltrosSchema = z.object({
   diasMin: z.number().optional(),
   diasMax: z.number().optional(),
@@ -1285,7 +1287,7 @@ export const ReporteVencimientosFiltrosSchema = z.object({
 });
 export type ReporteVencimientosFiltrosType = z.infer<typeof ReporteVencimientosFiltrosSchema>;
 
-// ── Catálogos para los filtros ───────────────────────────────────────────────
+// â”€â”€ CatÃ¡logos para los filtros â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const VencimientosParametrosCatalogoSchema = z.object({
   umbrales: z.object({
     critico: z.number(),
@@ -1297,7 +1299,7 @@ export const VencimientosParametrosCatalogoSchema = z.object({
 });
 export type VencimientosParametrosCatalogoType = z.infer<typeof VencimientosParametrosCatalogoSchema>;
 
-// ── Alerta FEFO del POS ──────────────────────────────────────────────────────
+// â”€â”€ Alerta FEFO del POS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const AlertaFEFOSchema = z.object({
   existe: z.boolean(),
   cumpleFEFO: z.boolean(),
@@ -1414,7 +1416,7 @@ export const InventarioParametrosCatalogoSchema = z.object({
 export type InventarioParametrosCatalogoType = z.infer<typeof InventarioParametrosCatalogoSchema>;
 
 // ========================================================================
-// TYPES: REPORTE DE DEVOLUCIONES DE CLIENTES Y AN�LISIS DE CAUSAS
+// TYPES: REPORTE DE DEVOLUCIONES DE CLIENTES Y ANï¿½LISIS DE CAUSAS
 // ========================================================================
 
 export const DevolucionReporteMotivoSchema = z.object({
@@ -1905,7 +1907,7 @@ export const ReporteFacturacionFiltrosSchema = z.object({
 export type ReporteFacturacionFiltrosType = z.infer<typeof ReporteFacturacionFiltrosSchema>;
 
 // ========================================================================
-// TYPES: BAJAS / MERMAS DE LOTES VENCIDOS (tabla física: mermalote)
+// TYPES: BAJAS / MERMAS DE LOTES VENCIDOS (tabla fÃ­sica: mermalote)
 // ========================================================================
 
 export const EstadoBajaSchema = z.enum(['pendiente', 'aprobada', 'ejecutada', 'anulada']);
@@ -1919,10 +1921,10 @@ export const AccionBajaSchema = z.enum([
 ]);
 export type AccionBaja = z.infer<typeof AccionBajaSchema>;
 
-/** Parámetros que el backend devuelve en las respuestas de detección/reporte. */
+/** ParÃ¡metros que el backend devuelve en las respuestas de detecciÃ³n/reporte. */
 export const BajasParametrosSchema = z.record(z.unknown());
 
-// ── Detección: lotes vencidos / próximos a vencer ─────────────────────────────
+// â”€â”€ DetecciÃ³n: lotes vencidos / prÃ³ximos a vencer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const LoteParaBajaSchema = z.object({
   idLote: z.number(),
   codigo: z.string(),
@@ -1956,7 +1958,7 @@ export const LotesParaBajaResponseSchema = z.object({
 });
 export type LotesParaBajaResponseType = z.infer<typeof LotesParaBajaResponseSchema>;
 
-// ── Expediente de baja (mermalote) ────────────────────────────────────────────
+// â”€â”€ Expediente de baja (mermalote) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const BajaListItemSchema = z.object({
   idBajaVencimiento: z.number(),
   idLote: z.number(),
@@ -1999,7 +2001,7 @@ export const BajaListItemSchema = z.object({
 export const BajaListSchema = z.array(BajaListItemSchema);
 export type BajaListItemType = z.infer<typeof BajaListItemSchema>;
 
-/** El detalle devuelve exactamente la misma proyección que un elemento del listado. */
+/** El detalle devuelve exactamente la misma proyecciÃ³n que un elemento del listado. */
 export const BajaSchema = BajaListItemSchema;
 export type BajaType = z.infer<typeof BajaSchema>;
 
@@ -2035,7 +2037,7 @@ export interface IDeteccionBajaFiltros {
   limite?: number;
 }
 
-// ── Reporte de pérdidas ───────────────────────────────────────────────────────
+// â”€â”€ Reporte de pÃ©rdidas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const ReportePerdidaFilaSchema = z.object({
   idBajaVencimiento: z.number(),
   fechaEjecucion: z.string(),

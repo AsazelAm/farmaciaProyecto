@@ -214,6 +214,7 @@ function normalizarBaja(row: any) {
         costoUnitario: num(row.costoUnitario),
         montoPerdida: num(row.montoPerdida),
         stockActual: num(row.stockActual),
+        precioCompraActual: num(row.precioCompraActual),
         montoNotaCredito: num(row.montoNotaCredito),
         diasRestantes: num(row.diasRestantes),
     };
@@ -326,33 +327,35 @@ const DataBajaLoteVencido = {
     },
 
     // ── Lote a gestionar (para validaciones del registro) ───────────────────
-    async obtenerLoteParaBaja(idLote: number): Promise<ILoteParaBaja | null> {
-        const connection = await conectar.getConnection();
-        try {
-            const rows = await connection.query(`
-                SELECT
-                    l.idLote, l.codigo, l.numeroLote, l.stock,
-                    l.precioCompra, l.estado, l.idProducto, l.idProveedor,
-                    DATE_FORMAT(l.fechaVencimiento, '%Y-%m-%d') AS fechaVencimiento,
-                    DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes,
-                    IF(l.fechaVencimiento <= CURDATE(), 1, 0) AS estaVencido,
-                    pr.nombreComercial
-                FROM lote l
-                INNER JOIN producto pr ON pr.idProducto = l.idProducto
-                WHERE l.idLote = ?
-            `, [idLote]);
-            if ((rows as any[]).length === 0) return null;
-            const r = (rows as any[])[0];
-            return {
-                ...r,
-                stock: num(r.stock),
-                precioCompra: num(r.precioCompra),
-                diasRestantes: num(r.diasRestantes),
-                estaVencido: num(r.estaVencido) === 1,
-            };
-        } finally {
-            connection.release();
-        }
+    // `forUpdate` bloquea la fila del lote dentro de una transacción para
+    // serializar registros concurrentes sobre el mismo lote.
+    async obtenerLoteParaBaja(
+        idLote: number,
+        executor: Executor = conectar,
+        forUpdate = false,
+    ): Promise<ILoteParaBaja | null> {
+        const lock = forUpdate ? ' FOR UPDATE' : '';
+        const rows = await executor.query(`
+            SELECT
+                l.idLote, l.codigo, l.numeroLote, l.stock,
+                l.precioCompra, l.estado, l.idProducto, l.idProveedor,
+                DATE_FORMAT(l.fechaVencimiento, '%Y-%m-%d') AS fechaVencimiento,
+                DATEDIFF(l.fechaVencimiento, CURDATE()) AS diasRestantes,
+                IF(l.fechaVencimiento <= CURDATE(), 1, 0) AS estaVencido,
+                pr.nombreComercial
+            FROM lote l
+            INNER JOIN producto pr ON pr.idProducto = l.idProducto
+            WHERE l.idLote = ?${lock}
+        `, [idLote]);
+        if ((rows as any[]).length === 0) return null;
+        const r = (rows as any[])[0];
+        return {
+            ...r,
+            stock: num(r.stock),
+            precioCompra: num(r.precioCompra),
+            diasRestantes: num(r.diasRestantes),
+            estaVencido: num(r.estaVencido) === 1,
+        };
     },
 
     // ── Devolución a proveedor vinculada (validación + prorrateo de NC) ─────
@@ -389,15 +392,29 @@ const DataBajaLoteVencido = {
     },
 
     /** Evita abrir dos gestiones simultáneas sobre el mismo lote. */
-    async obtenerBajaActivaPorLote(idLote: number) {
-        const rows = await conectar.query(`
+    // Dentro de una transacción usar `forUpdate` para bloquear la fila activa.
+    async obtenerBajaActivaPorLote(idLote: number, executor: Executor = conectar, forUpdate = false) {
+        const lock = forUpdate ? ' FOR UPDATE' : '';
+        const rows = await executor.query(`
             SELECT idBajaVencimiento, estado
             FROM mermalote
             WHERE idLote = ? AND estado IN ('pendiente','aprobada')
             ORDER BY idBajaVencimiento DESC
-            LIMIT 1
+            LIMIT 1${lock}
         `, [idLote]);
         return (rows as any[])[0] ?? null;
+    },
+
+    /** Suma de unidades ya reservadas por bajas pendientes/aprobadas del lote. */
+    // `forUpdate` bloquea las filas consideradas para evitar carreras al registrar.
+    async obtenerReservaActivaPorLote(idLote: number, executor: Executor = conectar, forUpdate = false): Promise<number> {
+        const lock = forUpdate ? ' FOR UPDATE' : '';
+        const rows = await executor.query(`
+            SELECT COALESCE(SUM(cantidadAfectada), 0) AS reservado
+            FROM mermalote
+            WHERE idLote = ? AND estado IN ('pendiente','aprobada')${lock}
+        `, [idLote]);
+        return num((rows as any[])[0]?.reservado);
     },
 
     async obtenerSucursal(idSucursal: number) {
@@ -424,14 +441,15 @@ const DataBajaLoteVencido = {
         idUsuario: number,
         costoUnitario: number,
         montoPerdidaEstimado: number,
-        fechaDeteccion: string,
+        fechaDeteccion: string | null,
+        executor: Executor = conectar,
     ): Promise<number> {
-        const result = await conectar.query(`
+        const result = await executor.query(`
             INSERT INTO mermalote
                 (idLote, idSucursal, idUsuario, idDevolucionProveedor,
                  cantidadAfectada, costoUnitario, montoPerdida,
                  accionTomada, estado, fechaDeteccion, motivoDetalle)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ${fechaDeteccion ? '?' : 'NOW()'}, ?)
         `, [
             datos.idLote,
             datos.idSucursal ?? null,
@@ -441,7 +459,7 @@ const DataBajaLoteVencido = {
             costoUnitario,
             montoPerdidaEstimado,
             datos.accionTomada,
-            fechaDeteccion,
+            ...(fechaDeteccion ? [fechaDeteccion] : []),
             datos.motivoDetalle ?? null,
         ]);
         return Number((result as any).insertId);

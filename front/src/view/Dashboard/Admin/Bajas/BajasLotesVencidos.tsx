@@ -14,7 +14,7 @@ import {
   GetProximosAVencerApi,
   GetReportePerdidasApi,
 } from "../../../../Api/BajaLoteVencidoApi";
-import { GetUserAllApi } from "../../../../Api/UserApi";
+
 import { GetSucursalApi } from "../../../../Api/SucursalApi";
 import { GetDevolucionesProveedorApi } from "../../../../Api/DevolucionApi";
 import { useAuth } from "../../../../Hook/UseAuth";
@@ -454,45 +454,23 @@ function CrearBajaModal({ lotes, sucursales, devoluciones, idSucursalActual, nom
 // ═════════════════════════════════════════════════════════════════════════════
 // MODAL: detalle y transiciones
 // ═════════════════════════════════════════════════════════════════════════════
-function autorizadorInicial(baja: BajaType, idActual?: number): number {
-  if (baja.idUsuarioAutoriza && baja.idUsuarioAutoriza !== baja.idUsuario) return baja.idUsuarioAutoriza;
-  if (idActual && idActual !== baja.idUsuario) return idActual;
-  return 0;
-}
-
-function DetalleBajaModal({ baja, autorizadores, idUsuarioActual, puedeGestionar, esAdmin, acciones, onClose }: {
+function DetalleBajaModal({ baja, puedeGestionar, esAdmin, acciones, onClose }: {
   baja: BajaType;
-  autorizadores: { idUsuario: number; nombre: string; nameRol: string }[];
-  idUsuarioActual?: number;
   puedeGestionar: boolean;
   esAdmin: boolean;
   acciones: {
-    onAprobar: (idUsuarioAutoriza: number) => void;
-    onEjecutar: (idUsuarioAutoriza: number) => void;
+    onAprobar: () => void;
+    onEjecutar: () => void;
     onAnular: (motivo: string) => void;
     onAjustar: () => void;
     pending: boolean;
   };
   onClose: () => void;
 }) {
-  const [autoriza, setAutoriza] = useState(() => autorizadorInicial(baja, idUsuarioActual));
   const [anulando, setAnulando] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState("");
 
-  const opciones = autorizadores.filter((u) => u.idUsuario !== baja.idUsuario);
-  const autorizaValido = autoriza > 0 && autoriza !== baja.idUsuario;
   const puedeAjustar = esAdmin && baja.estado === "ejecutada" && baja.accionTomada === "devolucion_proveedor";
-
-  const selectorAutorizador = (
-    <Field label="Usuario autorizador" hint="Debe ser distinto de quien registró la baja y tener rol Admin o EncargadoInventario.">
-      <select value={autoriza} onChange={(e) => setAutoriza(Number(e.target.value))} className={inputCls} style={inputStyle} disabled={acciones.pending}>
-        <option value={0}>Seleccione un autorizador...</option>
-        {opciones.map((u) => (
-          <option key={u.idUsuario} value={u.idUsuario}>{u.nombre} · {u.nameRol}</option>
-        ))}
-      </select>
-    </Field>
-  );
 
   return (
     <>
@@ -506,13 +484,13 @@ function DetalleBajaModal({ baja, autorizadores, idUsuarioActual, puedeGestionar
               Cerrar
             </button>
             {puedeGestionar && baja.estado === "pendiente" && (
-              <button disabled={!autorizaValido || acciones.pending} onClick={() => acciones.onAprobar(autoriza)}
+              <button disabled={acciones.pending} onClick={() => acciones.onAprobar()}
                 className={`${btnBase} text-white shadow-lg`} style={{ background: "#2563EB" }}>
                 {acciones.pending ? "Procesando..." : "Aprobar baja"}
               </button>
             )}
             {puedeGestionar && baja.estado === "aprobada" && (
-              <button disabled={!autorizaValido || acciones.pending} onClick={() => acciones.onEjecutar(autoriza)}
+              <button disabled={acciones.pending} onClick={() => acciones.onEjecutar()}
                 className={`${btnBase} text-white shadow-lg`} style={{ background: ERROR }}>
                 {acciones.pending ? "Procesando..." : "Ejecutar y descontar stock"}
               </button>
@@ -538,7 +516,11 @@ function DetalleBajaModal({ baja, autorizadores, idUsuarioActual, puedeGestionar
           <span className="text-sm" style={{ color: MUTED }}>Registrada el {formatFechaHora(baja.fechaCreacion)}</span>
         </div>
 
-        {(baja.estado === "pendiente" || baja.estado === "aprobada") && puedeGestionar && selectorAutorizador}
+        {(baja.estado === "pendiente" || baja.estado === "aprobada") && puedeGestionar && (
+          <div className="rounded-2xl border p-4 text-sm" style={{ borderColor: C.border, background: SURFACE, color: MUTED }}>
+            La aprobación/ejecución se registrará con tu usuario autenticado. Debe ser distinto de quien registró la baja y tener rol Admin o EncargadoInventario.
+          </div>
+        )}
 
         {baja.estado === "aprobada" && (
           <div className="flex items-start gap-2 rounded-xl border px-4 py-3 text-sm" style={{ borderColor: "#FCD34D", background: "#FFFBEB", color: "#92400E" }}>
@@ -879,11 +861,6 @@ export default function BajasLotesVencidos() {
     enabled: detalleId !== null,
   });
 
-  const usuariosQ = useQuery({
-    queryKey: ["usuarios-autorizadores"],
-    queryFn: GetUserAllApi,
-    enabled: puedeGestionar && (crearAbierto || detalleId !== null),
-  });
   const sucursalesQ = useQuery({
     queryKey: ["sucursales-bajas"],
     queryFn: GetSucursalApi,
@@ -902,12 +879,12 @@ export default function BajasLotesVencidos() {
     onError: (e) => toast.error(e.message),
   });
   const aprobarMut = useMutation({
-    mutationFn: ({ id, autoriza }: { id: number; autoriza: number }) => AprobarBajaApi(id, autoriza),
+    mutationFn: (id: number) => AprobarBajaApi(id),
     onSuccess: () => { toast.success("Baja aprobada correctamente."); refrescar(); },
     onError: (e) => toast.error(e.message),
   });
   const ejecutarMut = useMutation({
-    mutationFn: ({ id, autoriza }: { id: number; autoriza: number }) => EjecutarBajaApi(id, autoriza),
+    mutationFn: (id: number) => EjecutarBajaApi(id),
     onSuccess: () => { toast.success("Baja ejecutada. Stock y pérdida actualizados."); refrescar(); },
     onError: (e) => toast.error(e.message),
   });
@@ -922,10 +899,6 @@ export default function BajasLotesVencidos() {
     onError: (e) => toast.error(e.message),
   });
 
-  const autorizadores = useMemo(
-    () => (usuariosQ.data ?? []).filter((u) => ["Admin", "EncargadoInventario"].includes(u.nameRol)),
-    [usuariosQ.data],
-  );
   const lotesParaModal = useMemo(() => {
     const porId = new Map<number, LoteParaBajaType>();
     (vencidosQ.data?.lotes ?? []).forEach((l) => porId.set(l.idLote, l));
@@ -1103,13 +1076,11 @@ export default function BajasLotesVencidos() {
         <DetalleBajaModal
           key={detalleQ.data.idBajaVencimiento}
           baja={detalleQ.data}
-          autorizadores={autorizadores.map((u) => ({ idUsuario: u.idUsuario, nombre: `${u.nombre} ${u.apellido}`, nameRol: u.nameRol }))}
-          idUsuarioActual={user?.idUsuario}
           puedeGestionar={puedeGestionar}
           esAdmin={esAdmin}
           acciones={{
-            onAprobar: (autoriza) => aprobarMut.mutate({ id: detalleQ.data.idBajaVencimiento, autoriza }),
-            onEjecutar: (autoriza) => ejecutarMut.mutate({ id: detalleQ.data.idBajaVencimiento, autoriza }),
+            onAprobar: () => aprobarMut.mutate(detalleQ.data.idBajaVencimiento),
+            onEjecutar: () => ejecutarMut.mutate(detalleQ.data.idBajaVencimiento),
             onAnular: (motivo) => anularMut.mutate({ id: detalleQ.data.idBajaVencimiento, motivo }),
             onAjustar: () => ajustarMut.mutate(detalleQ.data.idBajaVencimiento),
             pending: aprobarMut.isPending || ejecutarMut.isPending || anularMut.isPending || ajustarMut.isPending,
